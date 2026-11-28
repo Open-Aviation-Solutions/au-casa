@@ -192,7 +192,9 @@ pub(super) fn migrate_from_version_1(
     };
     EntryInformation::from_answers(stored::answers(information, version, keys, true)?)?;
     let mut migrated = information.clone();
-    Questions::new(2, Vec::new()).stamp(&mut migrated);
+    Questions::new(2, Vec::new())
+        .expect("no questions, so none holds a Condition::Holds")
+        .stamp(&mut migrated);
     Ok(migrated)
 }
 

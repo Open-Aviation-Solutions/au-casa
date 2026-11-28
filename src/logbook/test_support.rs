@@ -60,6 +60,8 @@ fn parts(id: &str, on: Date, subject: Subject) -> EntryParts {
         flight_rules: None,
         flight_time: FlightDuration::new(60).unwrap(),
         night: FlightDuration::new(0).unwrap(),
+        instructor: FlightDuration::new(0).unwrap(),
+        examiner: FlightDuration::new(0).unwrap(),
         capacity: Capacity::PilotInCommand,
         pilot_in_command: None,
         flight_crew: Vec::new(),
@@ -153,7 +155,9 @@ pub(crate) fn arrivals(count: u64, parts: EntryParts) -> EntryParts {
 /// the host stores it.
 pub(crate) fn informed(information: EntryInformation, mut parts: EntryParts) -> EntryParts {
     let mut information = information.to_information();
-    Questions::new(EntryInformation::VERSION, Vec::new()).stamp(&mut information);
+    Questions::new(EntryInformation::VERSION, Vec::new())
+        .unwrap()
+        .stamp(&mut information);
     parts.authority_information.insert(casa(), information);
     parts
 }
@@ -188,7 +192,9 @@ pub(crate) fn assessed(
     information: AssessmentInformation,
 ) -> Assessment {
     let mut information = information.to_information();
-    Questions::new(AssessmentInformation::VERSION, Vec::new()).stamp(&mut information);
+    Questions::new(AssessmentInformation::VERSION, Vec::new())
+        .unwrap()
+        .stamp(&mut information);
     Assessment {
         id: AssessmentId::new(id),
         date: on,

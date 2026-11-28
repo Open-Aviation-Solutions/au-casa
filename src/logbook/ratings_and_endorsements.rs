@@ -18,7 +18,9 @@
 //! instrument endorsement's, is its Part 61 name in lower case joined by `-`
 //! (`instrument-rating`, `night-vfr-rating`,
 //! `single-engine-aeroplane-instrument-endorsement`,
-//! `iap-2d-instrument-endorsement`).
+//! `iap-2d-instrument-endorsement`). A pilot instructor rating's, and the
+//! flight examiner rating's, is its Part 61 name the same way
+//! (`flight-instructor-rating`).
 
 use std::collections::BTreeSet;
 
@@ -36,7 +38,8 @@ use crate::aircraft::{AircraftCategory, AircraftClassRating, DesignFeature};
 /// 61.020(1)), the design feature endorsements (reg 61.755, one for each
 /// design feature), the instrument rating (Subpart 61.M) and its instrument
 /// endorsements (table 61.890), the private instrument rating (Subpart 61.N)
-/// and the night VFR rating (Subpart 61.O).
+/// the night VFR rating (Subpart 61.O), the pilot instructor ratings
+/// (Subpart 61.T) and the flight examiner rating (Subpart 61.U).
 pub(crate) fn ratings_and_endorsements() -> Vec<Term> {
     // TODO(#101): type ratings are not listed yet.
     let class_ratings = CLASSES.into_iter().map(class_rating);
@@ -53,6 +56,7 @@ pub(crate) fn ratings_and_endorsements() -> Vec<Term> {
         .chain([instrument_rating])
         .chain(instrument_endorsements)
         .chain(operational_ratings)
+        .chain(INSTRUCTOR_AND_EXAMINER_RATINGS.map(|(id, name)| term(id, name)))
         .collect()
 }
 
@@ -103,6 +107,27 @@ const OPERATIONAL_RATINGS: [(&str, &str); 3] = [
     ("private-instrument-rating", "private instrument rating"),
     (NIGHT_VFR_RATING, "night VFR rating"),
 ];
+
+/// The pilot instructor ratings and the flight examiner rating, each
+/// `(id, name)`, named as Part 61 names them: the flight instructor rating
+/// (Subpart 61.T, Division 61.T.1), the simulator instructor rating
+/// (Division 61.T.2) and the flight examiner rating (Subpart 61.U). Their
+/// training and testing endorsements (table 61.1235, Subpart 61.U's) are not
+/// listed.
+const INSTRUCTOR_AND_EXAMINER_RATINGS: [(&str, &str); 3] = [
+    (FLIGHT_INSTRUCTOR_RATING, "flight instructor rating"),
+    (SIMULATOR_INSTRUCTOR_RATING, "simulator instructor rating"),
+    (FLIGHT_EXAMINER_RATING, "flight examiner rating"),
+];
+
+/// The flight instructor rating's id.
+pub(crate) const FLIGHT_INSTRUCTOR_RATING: &str = "flight-instructor-rating";
+
+/// The simulator instructor rating's id.
+pub(crate) const SIMULATOR_INSTRUCTOR_RATING: &str = "simulator-instructor-rating";
+
+/// The flight examiner rating's id.
+pub(crate) const FLIGHT_EXAMINER_RATING: &str = "flight-examiner-rating";
 
 /// The instrument rating's id.
 pub(crate) const INSTRUMENT_RATING: &str = "instrument-rating";
@@ -429,6 +454,9 @@ mod tests {
             ),
             ("private-instrument-rating", "private instrument rating"),
             ("night-vfr-rating", "night VFR rating"),
+            ("flight-instructor-rating", "flight instructor rating"),
+            ("simulator-instructor-rating", "simulator instructor rating"),
+            ("flight-examiner-rating", "flight examiner rating"),
         ]
         .into_iter()
         .map(|(id, name)| (id.to_owned(), name.to_owned()))
