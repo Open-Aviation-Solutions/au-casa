@@ -1629,8 +1629,8 @@ fn casa_asks(field: EntryField, parts: EntryParts, held: &[&str]) -> bool {
 #[case::simulator_instructor_on_a_flight("simulator-instructor-rating", true, false)]
 #[case::simulator_instructor_in_a_session("simulator-instructor-rating", false, true)]
 #[case::flight_examiner_on_a_flight("flight-examiner-rating", true, false)]
-#[case::no_rating_on_a_flight("instrument-rating", true, false)]
-#[case::no_rating_in_a_session("instrument-rating", false, false)]
+#[case::no_instructor_rating_on_a_flight("instrument-rating", true, false)]
+#[case::no_instructor_rating_in_a_session("instrument-rating", false, false)]
 fn instructor_time_is_asked_of_the_holder_of_an_instructor_rating(
     #[case] held: &str,
     #[case] flight: bool,
@@ -1652,7 +1652,7 @@ fn instructor_time_is_asked_of_the_holder_of_an_instructor_rating(
 #[case::examiner_on_a_flight("flight-examiner-rating", true, true)]
 #[case::examiner_in_a_session("flight-examiner-rating", false, false)]
 #[case::flight_instructor_on_a_flight("flight-instructor-rating", true, false)]
-#[case::no_rating_on_a_flight("instrument-rating", true, false)]
+#[case::no_examiner_rating_on_a_flight("instrument-rating", true, false)]
 fn examiner_time_is_asked_of_the_holder_of_a_flight_examiner_rating(
     #[case] held: &str,
     #[case] flight: bool,

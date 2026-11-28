@@ -37,7 +37,7 @@ use crate::aircraft::{AircraftCategory, AircraftClassRating, DesignFeature};
 /// aircraft class ratings (Division 61.L.3, one for each class of reg
 /// 61.020(1)), the design feature endorsements (reg 61.755, one for each
 /// design feature), the instrument rating (Subpart 61.M) and its instrument
-/// endorsements (table 61.890), the private instrument rating (Subpart 61.N)
+/// endorsements (table 61.890), the private instrument rating (Subpart 61.N),
 /// the night VFR rating (Subpart 61.O), the pilot instructor ratings
 /// (Subpart 61.T) and the flight examiner rating (Subpart 61.U).
 pub(crate) fn ratings_and_endorsements() -> Vec<Term> {
@@ -112,7 +112,7 @@ const OPERATIONAL_RATINGS: [(&str, &str); 3] = [
 /// `(id, name)`, named as Part 61 names them: the flight instructor rating
 /// (Subpart 61.T, Division 61.T.1), the simulator instructor rating
 /// (Division 61.T.2) and the flight examiner rating (Subpart 61.U). Their
-/// training and testing endorsements (table 61.1235, Subpart 61.U's) are not
+/// training and testing endorsements (table 61.1235, table 61.1310) are not
 /// listed.
 const INSTRUCTOR_AND_EXAMINER_RATINGS: [(&str, &str); 3] = [
     (FLIGHT_INSTRUCTOR_RATING, "flight instructor rating"),
