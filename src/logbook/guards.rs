@@ -72,11 +72,17 @@ pub(crate) fn is_aircraft_of_category(entry: &Entry, category: AircraftCategory)
     matches!(entry.subject(), Subject::Flight { .. }) && is_category(entry, category)
 }
 
-/// Whether the type is *known* to be of this class (reg 61.020). Also false
-/// when the category is known but has no class: reg 61.020 lists no
+/// The class the type is *known* to be of (reg 61.020); `None` when it is not
+/// known, or the category is known but has no class: reg 61.020 lists no
 /// multi-engine helicopter or gyroplane class.
+pub(crate) fn class_of(entry: &Entry) -> Option<AircraftClassRating> {
+    classified(entry).and_then(|(_, class)| class)
+}
+
+/// Whether the type is *known* to be of this class (reg 61.020), as
+/// [`class_of`] has it.
 pub(crate) fn is_class_rating(entry: &Entry, class_rating: AircraftClassRating) -> bool {
-    classified(entry).is_some_and(|(_, class)| class == Some(class_rating))
+    class_of(entry) == Some(class_rating)
 }
 
 /// Whether the type is *known* to be a multi-engine helicopter (reg

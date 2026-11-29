@@ -95,8 +95,9 @@ pub(crate) fn information(entry: &Entry) -> Option<EntryInformation> {
 }
 
 /// CASA's information on an assessment, read as it is stored, without the
-/// answers to questions that do not apply to it (a flight test's own
-/// outcome, another check's purposes), as for an entry; `None` when the
+/// answers to questions that do not apply to it (a flight test's or a
+/// flight review's own outcome, another check's purposes or ratings), as for
+/// an entry; `None` when the
 /// assessment has none, or has information that cannot be read as stored.
 /// `entry` is the entry the assessment names.
 pub(crate) fn assessment_information(
@@ -115,7 +116,8 @@ pub(crate) fn assessment_information(
 /// answer, for an assessment whose entry is not at hand; `None` as for
 /// [`assessment_information`]. A question on an assessment applies by its
 /// other answers only, never by its entry, so the answers that do not apply
-/// are a flight test's own outcome and another check's purposes, which a
+/// are a flight test's or a flight review's own outcome and another check's
+/// purposes or ratings, which a
 /// reader that goes by the check type does not read.
 pub(crate) fn stored_assessment_information(
     assessment: &Assessment,
@@ -358,8 +360,15 @@ impl LicensingAuthority for Casa {
 
     /// An entry's information of version 1 is rewritten as version 2
     /// (every answer kept, as version 2 only adds `cross_country_flight`), and refused as not
-    /// readable when it does not read as version 1. Information of the
-    /// current version, 2, of an entry or of an assessment, gives `Ok(None)`
+    /// readable when it does not read as version 1. An assessment's of
+    /// version 2 is rewritten as version 3, a flight review's outcome moved
+    /// to the class rating of its entry's aircraft
+    /// (`assessment_information::migrate_from_version_2`), and refused as not
+    /// readable when it does not read as version 2; one whose aircraft is
+    /// in no class is given no ratings, for the pilot to answer. It reads the
+    /// class of the real entry the assessment names, so the host must pass
+    /// that entry, not a stand-in. Information of the
+    /// current version (2 of an entry, 3 of an assessment) gives `Ok(None)`
     /// on its version alone, without its answers read: that is not a check of
     /// them, which is `problems_for`'s. No older version of an assessment is
     /// kept, so one is refused as too old. A version newer than the current
@@ -385,6 +394,11 @@ impl LicensingAuthority for Casa {
                 "the information is of version {version}, newer than version {current}, which these rules write"
             ))),
             (Some(version), Record::Assessment { .. }) if version == current => Ok(None),
+            (Some(2), Record::Assessment { entry, .. }) => {
+                assessment_information::migrate_from_version_2(information, entry)
+                    .map(Some)
+                    .map_err(|error| MigrationRefused::Unreadable(error.to_string()))
+            }
             (Some(version), Record::Assessment { .. }) => Err(too_old(version)),
             (Some(version), Record::Entry(_)) if version == current => Ok(None),
             (Some(0), Record::Entry(_)) => Err(too_old(0)),

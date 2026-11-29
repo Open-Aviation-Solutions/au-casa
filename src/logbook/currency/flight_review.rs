@@ -16,7 +16,10 @@ use time::Date;
 use super::renewal;
 use crate::aircraft::AircraftClassRating;
 use crate::logbook::guards::is_class_rating;
-use crate::logbook::{assessment_information, AssessmentInformation, CheckOutcome, CheckType};
+use crate::logbook::{
+    assessment_information, AssessedPurpose, AssessmentInformation, CheckOutcome, CheckPurpose,
+    CheckType,
+};
 
 /// "The end of the 24th month after the month in which the holder
 /// completes the review" (reg 61.745(1A)(a)).
@@ -47,7 +50,8 @@ const REQUIRED: usize = 1;
 /// longest. The review the holder is valid by is the one valid longest.
 ///
 /// A check counts when CASA's information on the assessment records it as
-/// passed ([`passed`]: a flight test, for any of its purposes) and as a
+/// passed ([`passed`]: a flight test, for any of its purposes; a flight
+/// review, for the rating, as it may be for another rating only) and as a
 /// check that reg 61.745(3) takes as a completed flight
 /// review ([`satisfies_flight_review`]), and it was conducted "in an
 /// aircraft of the class covered by the rating" (reg 61.745(2)(a)). The
@@ -57,6 +61,7 @@ const REQUIRED: usize = 1;
 /// not end a valid review.
 pub(crate) struct FlightReview<'a> {
     reference: Date,
+    class_rating: AircraftClassRating,
     /// The entries that record a flight in an aircraft of the class.
     entries: BTreeMap<&'a EntryId, &'a Entry>,
     /// The checks that count, by the date of each, up to the reference.
@@ -82,6 +87,7 @@ impl<'a> FlightReview<'a> {
             .collect();
         Self {
             reference,
+            class_rating,
             entries,
             passed: Vec::new(),
         }
@@ -155,17 +161,27 @@ fn satisfies_flight_review(check_type: CheckType) -> bool {
     }
 }
 
-/// Whether the check was passed: a flight test, which has no outcome of its
-/// own, when it was passed for any of its purposes (until au-casa#69 reads
-/// which), and any other check by its outcome.
-fn passed(information: &AssessmentInformation) -> bool {
-    if information.check_type == Some(CheckType::FlightTest) {
-        information
+/// Whether the check was passed for `class_rating`: a flight test, which has
+/// no outcome of its own, when it was passed for any of its purposes (until
+/// au-casa#69 reads which); a flight review, which has none either, when it
+/// was passed for the rating ("a flight review for the rating", reg
+/// 61.745(1)), and not for another rating only, such as the night VFR
+/// rating; and any other check by its outcome.
+fn passed(information: &AssessmentInformation, class_rating: AircraftClassRating) -> bool {
+    match information.check_type {
+        Some(CheckType::FlightTest) => information
             .check_purposes
             .iter()
-            .any(|assessed| assessed.outcome == CheckOutcome::Passed)
-    } else {
-        information.outcome == Some(CheckOutcome::Passed)
+            .any(|assessed| assessed.outcome == CheckOutcome::Passed),
+        Some(CheckType::FlightReview) => {
+            information
+                .flight_review_ratings
+                .contains(&AssessedPurpose {
+                    purpose: CheckPurpose::class_rating(class_rating),
+                    outcome: CheckOutcome::Passed,
+                })
+        }
+        _ => information.outcome == Some(CheckOutcome::Passed),
     }
 }
 
@@ -181,7 +197,9 @@ impl AssessmentAccumulator for FlightReview<'_> {
         let Some(information) = assessment_information(assessment, entry) else {
             return;
         };
-        if passed(&information) && information.check_type.is_some_and(satisfies_flight_review) {
+        if passed(&information, self.class_rating)
+            && information.check_type.is_some_and(satisfies_flight_review)
+        {
             self.passed.push((assessment.date, assessment.id.clone()));
         }
     }
@@ -217,14 +235,14 @@ impl AssessmentCurrencyCheck for FlightReview<'_> {
 
 #[cfg(test)]
 mod tests {
-    use logbook_shared_kernel::{AssessmentId, AuthoritySpecificInformation, EntryParts};
+    use logbook_shared_kernel::{AssessmentId, AuthoritySpecificInformation, EntryId, EntryParts};
     use serde_json::json;
     use time::macros::date;
     use time::Duration;
 
     use super::*;
     use crate::logbook::test_support::{
-        aeroplane, assessed, entry, flight_test, flown, simulated, unclassified,
+        aeroplane, assessed, entry, flight_review, flight_test, flown, simulated, unclassified,
     };
     use crate::logbook::{casa, CheckPurpose};
 
@@ -235,16 +253,21 @@ mod tests {
 
     /// A check of this type with this outcome, in entry `e`: a flight test's
     /// for the private pilot licence, as a flight test has no outcome of
-    /// its own.
+    /// its own, and a flight review's for each aeroplane class rating, as it
+    /// has none either, so that its aircraft's class decides which it
+    /// counts for.
     fn checked(on: Date, check_type: CheckType, outcome: CheckOutcome) -> Assessment {
-        let information = if check_type == CheckType::FlightTest {
-            flight_test(&[(CheckPurpose::PrivatePilotLicence, outcome)])
-        } else {
-            AssessmentInformation {
+        let information = match check_type {
+            CheckType::FlightTest => flight_test(&[(CheckPurpose::PrivatePilotLicence, outcome)]),
+            CheckType::FlightReview => flight_review(&[
+                (CheckPurpose::SingleEngineAeroplaneClassRating, outcome),
+                (CheckPurpose::MultiEngineAeroplaneClassRating, outcome),
+            ]),
+            _ => AssessmentInformation {
                 check_type: Some(check_type),
                 outcome: Some(outcome),
-                check_purposes: Vec::new(),
-            }
+                ..AssessmentInformation::default()
+            },
         };
         assessed("a", on, "e", information)
     }
@@ -252,6 +275,14 @@ mod tests {
     /// A passed flight review, in entry `e`.
     fn passed(on: Date) -> Assessment {
         checked(on, CheckType::FlightReview, CheckOutcome::Passed)
+    }
+
+    /// A passed flight review, `id`, in entry `e`.
+    fn passed_as(id: &str, on: Date) -> Assessment {
+        Assessment {
+            id: AssessmentId::new(id),
+            ..passed(on)
+        }
     }
 
     /// The check for `class_rating`, over these entries and assessments.
@@ -349,16 +380,7 @@ mod tests {
     /// The latest review is the one the holder's is valid by.
     #[test]
     fn the_latest_passed_review_sets_the_expiry() {
-        let earlier = assessed(
-            "b",
-            date!(2023 - 01 - 10),
-            "e",
-            AssessmentInformation {
-                check_type: Some(CheckType::FlightReview),
-                outcome: Some(CheckOutcome::Passed),
-                check_purposes: Vec::new(),
-            },
-        );
+        let earlier = passed_as("b", date!(2023 - 01 - 10));
         let r = result(Sea, &single_engine(), &[passed(ON), earlier]);
         assert_eq!(r.found, 2);
         assert_eq!(
@@ -376,16 +398,7 @@ mod tests {
     fn a_review_in_the_3_months_before_expiry_runs_from_the_expiry() {
         let existing = passed(ON);
         let renewed = |on| {
-            let later = assessed(
-                "b",
-                on,
-                "e",
-                AssessmentInformation {
-                    check_type: Some(CheckType::FlightReview),
-                    outcome: Some(CheckOutcome::Passed),
-                    check_purposes: Vec::new(),
-                },
-            );
+            let later = passed_as("b", on);
             let entries = single_engine().into_iter().map(entry).collect::<Vec<_>>();
             let mut check = FlightReview::new(date!(2026 - 07 - 01), Sea, &entries);
             check.accept_assessment(&existing);
@@ -420,15 +433,16 @@ mod tests {
             let entries = [entry(aeroplane("s", ON)), entry(flown("m", ON, "PA44"))];
             let mut check =
                 FlightReview::new(REFERENCE, if entry_id == "s" { Sea } else { Mea }, &entries);
+            let rating = if entry_id == "s" {
+                CheckPurpose::SingleEngineAeroplaneClassRating
+            } else {
+                CheckPurpose::MultiEngineAeroplaneClassRating
+            };
             check.accept_assessment(&assessed(
                 entry_id,
                 on,
                 entry_id,
-                AssessmentInformation {
-                    check_type: Some(CheckType::FlightReview),
-                    outcome: Some(CheckOutcome::Passed),
-                    check_purposes: Vec::new(),
-                },
+                flight_review(&[(rating, CheckOutcome::Passed)]),
             ));
             check.result()
         };
@@ -458,16 +472,19 @@ mod tests {
     fn only_a_passed_check_counts() {
         let failed = checked(ON, CheckType::FlightReview, CheckOutcome::Failed);
         assert_eq!(result(Sea, &single_engine(), &[failed]).expiry, None);
-        let no_outcome = assessed(
+        let no_outcome = assessed("a", ON, "e", flight_review(&[]));
+        assert_eq!(result(Sea, &single_engine(), &[no_outcome]).expiry, None);
+        // A flight review has no outcome of its own.
+        let own_outcome = assessed(
             "a",
             ON,
             "e",
             AssessmentInformation {
-                check_type: Some(CheckType::FlightReview),
-                ..AssessmentInformation::default()
+                outcome: Some(CheckOutcome::Passed),
+                ..flight_review(&[])
             },
         );
-        assert_eq!(result(Sea, &single_engine(), &[no_outcome]).expiry, None);
+        assert_eq!(result(Sea, &single_engine(), &[own_outcome]).expiry, None);
         let no_type = assessed(
             "a",
             ON,
@@ -511,9 +528,8 @@ mod tests {
             ON,
             "e",
             AssessmentInformation {
-                check_type: Some(CheckType::FlightReview),
-                outcome: Some(Failed),
                 check_purposes: purposes,
+                ..flight_review(&[(CheckPurpose::SingleEngineAeroplaneClassRating, Failed)])
             },
         );
         assert!(!result(Sea, &single_engine(), &[review]).is_current());
@@ -546,16 +562,10 @@ mod tests {
     fn a_check_in_a_session_does_not_count() {
         let session = simulated("s", ON, "C172");
         assert!(is_class_rating(&entry(session.clone()), Sea));
-        let review = assessed(
-            "a",
-            ON,
-            "s",
-            AssessmentInformation {
-                check_type: Some(CheckType::FlightReview),
-                outcome: Some(CheckOutcome::Passed),
-                check_purposes: Vec::new(),
-            },
-        );
+        let review = Assessment {
+            entry: EntryId::new("s"),
+            ..passed(ON)
+        };
         assert!(!result(Sea, &[session], &[review]).is_current());
     }
 
@@ -571,6 +581,30 @@ mod tests {
         for entries in [&helicopter, &unknown] {
             assert!(!result(Sea, entries, &[passed(ON)]).is_current());
             assert!(!result(Mea, entries, &[passed(ON)]).is_current());
+        }
+    }
+
+    /// "A flight review for the rating" (reg 61.745(1)): one passed for
+    /// another rating only, or failed for this one, does not count, even in
+    /// an aircraft of the class.
+    #[test]
+    fn a_review_counts_only_for_the_rating_it_was_passed_for() {
+        use CheckOutcome::{Failed, Passed};
+        use CheckPurpose::{
+            MultiEngineAeroplaneClassRating, NightVfrRating,
+            SingleEngineAeroplaneClassRating as Single,
+        };
+        let review = |ratings| assessed("a", ON, "e", flight_review(ratings));
+        assert!(result(Sea, &single_engine(), &[review(&[(Single, Passed)])]).is_current());
+        for ratings in [
+            &[(NightVfrRating, Passed)][..],
+            &[(MultiEngineAeroplaneClassRating, Passed)],
+            &[(Single, Failed), (NightVfrRating, Passed)],
+        ] {
+            assert!(
+                !result(Sea, &single_engine(), &[review(ratings)]).is_current(),
+                "{ratings:?}"
+            );
         }
     }
 

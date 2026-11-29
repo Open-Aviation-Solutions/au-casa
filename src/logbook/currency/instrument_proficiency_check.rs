@@ -417,6 +417,7 @@ mod tests {
                 check_type: Some(check_type),
                 outcome: Some(outcome),
                 check_purposes: Vec::new(),
+                flight_review_ratings: Vec::new(),
             }
         };
         assessed(id, on, "1", information)
@@ -870,6 +871,7 @@ mod tests {
             check_type: Some(CheckType::InstrumentProficiencyCheck),
             outcome: Some(outcome),
             check_purposes: Vec::new(),
+            flight_review_ratings: Vec::new(),
         };
         assessed(id, on, &flight.to_string(), information)
     }

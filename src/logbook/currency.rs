@@ -837,25 +837,31 @@ mod tests {
 
     use super::*;
     use crate::logbook::test_support::{
-        aeroplane, approach, assessed, day, entry, flown, informed, night, simulated,
+        aeroplane, approach, assessed, day, entry, flight_review, flown, informed, night, simulated,
     };
-    use crate::logbook::{AssessmentInformation, CheckOutcome, CheckType, EntryInformation};
+    use crate::logbook::{
+        AssessmentInformation, CheckOutcome, CheckPurpose, CheckType, EntryInformation,
+    };
 
     const REFERENCE: Date = date!(2024 - 09 - 01);
     const ON: Date = date!(2024 - 08 - 20);
 
-    /// A passed check of this type in entry `e`.
+    /// A passed check of this type in entry `e`; a flight review, for the
+    /// single-engine aeroplane class rating.
     fn passed(id: &str, check_type: CheckType) -> Assessment {
-        assessed(
-            id,
-            ON,
-            "e",
+        let information = if check_type == CheckType::FlightReview {
+            flight_review(&[(
+                CheckPurpose::SingleEngineAeroplaneClassRating,
+                CheckOutcome::Passed,
+            )])
+        } else {
             AssessmentInformation {
                 check_type: Some(check_type),
                 outcome: Some(CheckOutcome::Passed),
-                check_purposes: Vec::new(),
-            },
-        )
+                ..AssessmentInformation::default()
+            }
+        };
+        assessed(id, ON, "e", information)
     }
 
     /// `currency` pairs each result with its requirement where it runs the
@@ -1342,21 +1348,19 @@ mod tests {
                     "lapsed",
                     date!(2021 - 01 - 10),
                     "s",
-                    AssessmentInformation {
-                        check_type: Some(CheckType::FlightReview),
-                        outcome: Some(CheckOutcome::Passed),
-                        check_purposes: Vec::new(),
-                    },
+                    flight_review(&[(
+                        CheckPurpose::SingleEngineAeroplaneClassRating,
+                        CheckOutcome::Passed,
+                    )]),
                 ),
                 assessed(
                     "valid",
                     ON,
                     "m",
-                    AssessmentInformation {
-                        check_type: Some(CheckType::FlightReview),
-                        outcome: Some(CheckOutcome::Passed),
-                        check_purposes: Vec::new(),
-                    },
+                    flight_review(&[(
+                        CheckPurpose::MultiEngineAeroplaneClassRating,
+                        CheckOutcome::Passed,
+                    )]),
                 ),
             ],
         };

@@ -71,7 +71,10 @@ answers one such question:
   has a design feature endorsement's flight training completed, not a
   flight test passed) and a value with an outcome of its own, as the
   kernel's `Answer::Choices` stores them, in the order of `CheckPurpose::ALL`, which is part of the
-  format; the checks read an assessment without the answers to questions
+  format; for a flight review, which has no outcome of its own either since
+  version 3, the ratings it was for (`flight_review_ratings`, au-casa#131),
+  stored as the purposes are, of `CheckPurpose::REVIEWED`: the class ratings
+  and the night VFR rating, others added when needed; the checks read an assessment without the answers to questions
   that do not apply to it, as an entry; au-casa#60), two
   stored formats whose every key and spelling is mapped by hand, with no
   derived serde, each under a version of its own (the kernel's reserved key
@@ -192,7 +195,9 @@ to the trait.
   until another authority needs it). Both also renew early, from the expiry
   of the validity they renew (regs 61.745(1A)(b), 61.880(3)(f): a pass in the 3 months before it, the
   window opening on the 1st of the month; for the flight review every check
-  of reg 61.745(3) renews, for the instrument proficiency check only an
+  of reg 61.745(3) renews (a flight review only when it was for the class
+  rating, "a flight review for the rating", reg 61.745(1), so not one for
+  the night VFR rating only), for the instrument proficiency check only an
   instrument proficiency check does), and
   share `currency/renewal.rs` for that chaining (au-casa#54).
   Regulations whose checks differ only in their figures, in whether
@@ -520,9 +525,9 @@ does not read until it takes up the release.
 entry and for an assessment, and refuses by the kernel's kinds: newer than the
 current version, older than every migration kept (version 0 of an entry; any
 version before 2 of an assessment, as none is kept) and not readable
-(information with no version, that is not an object, or of version 1 of an
-entry that does not read). Version 2 of an entry or of an assessment gives
-`Ok(None)` on its version alone, without its answers read (`Ok(None)` is not a
+(information with no version, that is not an object, of version 1 of an
+entry or version 2 of an assessment that does not read). Version 2 of an
+entry or version 3 of an assessment gives `Ok(None)` on its version alone, without its answers read (`Ok(None)` is not a
 check of them, which is `problems_for`'s: the owner's decision on
 logbook-shared-kernel#45).
 
@@ -532,7 +537,17 @@ The migration so far is `entry_information::migrate_from_version_1`
 0.12.0, as `migrate_information` supersedes it), from version 1 of the information on an entry to
 version 2, which added `cross_country_flight`: it restamps the version and
 keeps every answer, so it refuses only information that reads as neither
-version. An earlier one, `AssessmentInformation::migrate_from_version_1`
+version. `assessment_information::migrate_from_version_2` (au-casa#131)
+rewrites the information on an assessment from version 2 to version 3,
+which asks what a flight review was for: a flight review's outcome is moved
+to the class rating of its entry's aircraft (`flight_review_ratings`), so
+that it is taken as a class rating review only, and counts for no night VFR
+rating review until the pilot says otherwise (the owner's decision); one
+with no outcome, or whose aircraft is in no class, is restamped with no
+ratings, for the pilot to answer, and counts for nothing until then, as
+nothing else is guessed. Every other answer and check is kept. An
+assessment's migration reads the real entry it names, so the host passes
+that entry, not a stand-in. An earlier one, `AssessmentInformation::migrate_from_version_1`
 (run by pilot-logbook#206's `make migrate-assessment-purposes`), was removed
 in 0.7.0: it was written over the typed reader, which is no longer public, and
 the data repository was past it. It is in the history before 0.7.0.

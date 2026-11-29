@@ -12,7 +12,7 @@ use logbook_shared_kernel::{
     Answer, Choice, ChoiceGroup, ChoiceKind, ChoicesLabels, Condition, Question, Questions,
 };
 
-use super::assessment_information::{CHECK_PURPOSES, CHECK_TYPE, OUTCOME};
+use super::assessment_information::{CHECK_PURPOSES, CHECK_TYPE, FLIGHT_REVIEW_RATINGS, OUTCOME};
 use super::entry_information::{
     APPROVED_FSTD, AZIMUTH_GUIDANCE_OPERATION, COURSE_DEVIATION_INDICATOR_OPERATION,
     CROSS_COUNTRY_FLIGHT, DME_OR_GNSS_ARRIVALS, RECEIVING_FLIGHT_TRAINING, ROUTE,
@@ -151,10 +151,11 @@ fn guidance_applies() -> Condition {
 }
 
 /// The questions about an assessment: the check, then its outcome or, for a
-/// flight test, its purposes, each with its own outcome, since a flight
-/// test has no outcome of its own. Each is required where it applies, as
-/// pilot-logbook requires the check and its outcome, and a flight test must
-/// have its purposes.
+/// flight test, its purposes, and for a flight review, the ratings it was
+/// for, each with its own outcome, since neither has an outcome of its own.
+/// Each is required where it applies, as pilot-logbook requires the check
+/// and its outcome, a flight test must have its purposes and a flight
+/// review its ratings.
 fn for_assessment() -> Questions {
     use CheckType::*;
     let regulation = |check: CheckType| match check {
@@ -200,11 +201,12 @@ fn for_assessment() -> Questions {
             label: "What was its outcome?".into(),
             regulation: "61.745(3)",
             answer: Answer::Choice(outcomes()),
-            // Every check but a flight test, whose purposes have outcomes.
+            // Every check but a flight test and a flight review, whose
+            // purposes have outcomes.
             applies_when: Some(Condition::Any(
                 CheckType::ALL
                     .into_iter()
-                    .filter(|check| *check != FlightTest)
+                    .filter(|check| ![FlightTest, FlightReview].contains(check))
                     .map(is)
                     .collect(),
             )),
@@ -241,6 +243,54 @@ fn for_assessment() -> Questions {
                 },
             },
             applies_when: Some(is(FlightTest)),
+            required: true,
+        },
+        Question {
+            key: FLIGHT_REVIEW_RATINGS,
+            label: "What was the flight review for?".into(),
+            regulation: "61.745(1), 61.970",
+            answer: Answer::Choices {
+                groups: PurposeKind::ALL
+                    .into_iter()
+                    .filter(|kind| {
+                        CheckPurpose::REVIEWED
+                            .iter()
+                            .any(|rating| rating.kind() == *kind)
+                    })
+                    .map(|kind| ChoiceGroup {
+                        kind: ChoiceKind {
+                            value: kind.as_str(),
+                            label: capitalised(kind.label()),
+                        },
+                        choices: CheckPurpose::REVIEWED
+                            .into_iter()
+                            .filter(|rating| rating.kind() == kind)
+                            .map(|rating| {
+                                // "A flight review for the rating", decided for
+                                // each rating, so that one added to `REVIEWED`
+                                // fails here until it is.
+                                let regulation = match rating {
+                                    CheckPurpose::SingleEngineAeroplaneClassRating
+                                    | CheckPurpose::MultiEngineAeroplaneClassRating
+                                    | CheckPurpose::SingleEngineHelicopterClassRating
+                                    | CheckPurpose::PoweredLiftAircraftClassRating
+                                    | CheckPurpose::SingleEngineGyroplaneClassRating
+                                    | CheckPurpose::AirshipClassRating => "61.745(1)",
+                                    CheckPurpose::NightVfrRating => "61.970",
+                                    other => unreachable!("no regulation decided for {other:?}"),
+                                };
+                                choice(rating.as_str(), rating.label(), regulation)
+                            })
+                            .collect(),
+                    })
+                    .collect(),
+                each: outcomes(),
+                labels: ChoicesLabels {
+                    item: "rating".into(),
+                    answer: "Passed or failed".into(),
+                },
+            },
+            applies_when: Some(is(FlightReview)),
             required: true,
         },
     ];

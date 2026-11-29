@@ -4,15 +4,18 @@
 
 //! CASA's authority-specific information on an assessment, as it is stored.
 
-use logbook_shared_kernel::{AuthoritySpecificInformation, Record};
+use logbook_shared_kernel::{AuthoritySpecificInformation, Entry, Record};
 use serde_json::{Map, Value};
 use thiserror::Error;
 
+use super::guards;
 use super::questions;
 use super::stored::{self, Unreadable};
+use crate::aircraft::AircraftClassRating;
 
 /// CASA's information on an assessment: what kind of check it was, and its
-/// outcome or, for a flight test, its purposes, each with its own outcome.
+/// outcome or, for a flight test, its purposes, and for a flight review, the
+/// ratings it was for, each with its own outcome.
 /// Every answer is optional here; which are asked, and which are required,
 /// is for CASA's questions.
 ///
@@ -27,15 +30,21 @@ use super::stored::{self, Unreadable};
 pub struct AssessmentInformation {
     /// `check_type`: which of the checks of regs 61.745(3) and (3A) it was.
     pub check_type: Option<CheckType>,
-    /// `outcome`: whether the pilot passed it. A flight test has none of its
-    /// own, only its purposes' outcomes: the question does not apply to
-    /// one, so the host removes such an answer on a save, and the checks
-    /// read none ([`applicable`]).
+    /// `outcome`: whether the pilot passed it. A flight test and a flight
+    /// review have none of their own, only their purposes' outcomes: the
+    /// question does not apply to them, so the host removes such an answer
+    /// on a save, and the checks read none ([`applicable`]).
     pub outcome: Option<CheckOutcome>,
     /// `check_purposes`: what a flight test was for, each purpose with its
     /// outcome; it applies to a flight test only, as `outcome` does not.
     /// Empty is no answer.
     pub check_purposes: Vec<AssessedPurpose>,
+    /// `flight_review_ratings`: the ratings a flight review was for, of
+    /// [`CheckPurpose::REVIEWED`], each with its outcome, as `check_purposes`
+    /// is a flight test's: one review can be for a class rating and the
+    /// night VFR rating (regs 61.745(1), 61.970). It applies to a flight
+    /// review only. Empty is no answer.
+    pub flight_review_ratings: Vec<AssessedPurpose>,
 }
 
 /// The checks that can be recorded against a flight, as regs 61.745(3) and
@@ -286,6 +295,31 @@ impl CheckPurpose {
         Self::InstrumentEndorsement,
     ];
 
+    /// The ratings a flight review can be for, in [`Self::ALL`]'s order: the
+    /// aircraft class ratings (reg 61.745(1)) and the night VFR rating (reg
+    /// 61.970). The others are added when they are needed.
+    pub const REVIEWED: [Self; 7] = [
+        Self::SingleEngineAeroplaneClassRating,
+        Self::MultiEngineAeroplaneClassRating,
+        Self::SingleEngineHelicopterClassRating,
+        Self::PoweredLiftAircraftClassRating,
+        Self::SingleEngineGyroplaneClassRating,
+        Self::AirshipClassRating,
+        Self::NightVfrRating,
+    ];
+
+    /// The purpose that is this aircraft class rating.
+    pub fn class_rating(class_rating: AircraftClassRating) -> Self {
+        match class_rating {
+            AircraftClassRating::SingleEngineAeroplane => Self::SingleEngineAeroplaneClassRating,
+            AircraftClassRating::MultiEngineAeroplane => Self::MultiEngineAeroplaneClassRating,
+            AircraftClassRating::SingleEngineHelicopter => Self::SingleEngineHelicopterClassRating,
+            AircraftClassRating::PoweredLiftAircraft => Self::PoweredLiftAircraftClassRating,
+            AircraftClassRating::SingleEngineGyroplane => Self::SingleEngineGyroplaneClassRating,
+            AircraftClassRating::Airship => Self::AirshipClassRating,
+        }
+    }
+
     /// Its kind, its stored spelling, its name in Part 61's words, and the
     /// regulation that names it.
     fn spelling(self) -> (PurposeKind, &'static str, &'static str, &'static str) {
@@ -516,14 +550,19 @@ impl AssessmentInformationError {
 pub(super) const CHECK_TYPE: &str = "check_type";
 pub(super) const OUTCOME: &str = "outcome";
 pub(super) const CHECK_PURPOSES: &str = "check_purposes";
+pub(super) const FLIGHT_REVIEW_RATINGS: &str = "flight_review_ratings";
 
 /// Every key of the format, in the order
 /// [`AssessmentInformation::to_information`] writes them.
-const KEYS: [&str; 3] = [CHECK_TYPE, OUTCOME, CHECK_PURPOSES];
+const KEYS: [&str; 4] = [CHECK_TYPE, OUTCOME, CHECK_PURPOSES, FLIGHT_REVIEW_RATINGS];
+
+/// The keys of version 2, which had no `flight_review_ratings`: a flight
+/// review's `outcome` was its own.
+const VERSION_2_KEYS: [&str; 3] = [CHECK_TYPE, OUTCOME, CHECK_PURPOSES];
 
 impl AssessmentInformation {
     /// The version of this format.
-    pub const VERSION: u32 = 2;
+    pub const VERSION: u32 = 3;
 
     /// Read stored information, which carries its version: it must be
     /// [`Self::VERSION`]. A key that is not this format's, or a spelling
@@ -531,12 +570,13 @@ impl AssessmentInformation {
     /// an absent key is. The purposes are read as the kernel's
     /// `Answer::Choices` accepts them: a list of at least one
     /// `{"kind", "value", "answer"}`, with no other key, in the order of
-    /// [`CheckPurpose::ALL`] and none listed twice. An empty list is
-    /// refused, as no purposes are stored as no key. An answer to a question
-    /// that does not apply (a flight test's own outcome, another check's
-    /// purposes) is read here as stored; the checks read the information
-    /// without those answers ([`applicable`]), as the host removes them on
-    /// a save.
+    /// [`CheckPurpose::ALL`] and none listed twice, and a flight review's
+    /// ratings the same way, each one of [`CheckPurpose::REVIEWED`]. An empty
+    /// list is refused, as no purposes are stored as no key. An answer to a
+    /// question that does not apply (a flight test's or a flight review's own
+    /// outcome, another check's purposes or ratings) is read here as stored; the checks
+    /// read the information without those answers ([`applicable`]), as the
+    /// host removes them on a save.
     pub fn read(
         information: &AuthoritySpecificInformation,
     ) -> Result<Self, AssessmentInformationError> {
@@ -563,44 +603,116 @@ impl AssessmentInformation {
         information: &AuthoritySpecificInformation,
         stored: bool,
     ) -> Result<Self, Unreadable> {
-        let answers = stored::answers(information, Self::VERSION, &KEYS, stored)?;
+        Self::from_answers(stored::answers(information, Self::VERSION, &KEYS, stored)?)
+    }
+
+    fn from_answers(answers: &Map<String, Value>) -> Result<Self, Unreadable> {
+        let purposes = |key, offered: &'static [CheckPurpose]| {
+            stored::answer(answers, key, |value| purposes(value, offered))
+                .map(Option::unwrap_or_default)
+        };
         Ok(Self {
             check_type: choice(answers, CHECK_TYPE, CheckType::parse)?,
             outcome: choice(answers, OUTCOME, CheckOutcome::parse)?,
-            check_purposes: stored::answer(answers, CHECK_PURPOSES, purposes)?.unwrap_or_default(),
+            check_purposes: purposes(CHECK_PURPOSES, &CheckPurpose::ALL)?,
+            flight_review_ratings: purposes(FLIGHT_REVIEW_RATINGS, &CheckPurpose::REVIEWED)?,
         })
     }
 
     /// The answers as they are stored, without a version: the host writes
     /// that ([`Questions::stamp`](logbook_shared_kernel::Questions::stamp)).
     /// An answer not given has no key, and no purposes are none given. The
-    /// purposes are written in the order of [`CheckPurpose::ALL`], whatever
-    /// order they are held in, and one held twice is written once, with its
-    /// first outcome, so that what is written reads.
+    /// purposes, and a flight review's ratings, are written in the order of
+    /// [`CheckPurpose::ALL`], whatever order they are held in, and one held
+    /// twice is written once, with its first outcome, so that what is
+    /// written reads.
     #[cfg(test)]
     pub fn to_information(&self) -> AuthoritySpecificInformation {
-        let purposes: Vec<Value> = CheckPurpose::ALL
-            .into_iter()
-            .filter_map(|purpose| {
-                let assessed = self
-                    .check_purposes
-                    .iter()
-                    .find(|assessed| assessed.purpose == purpose)?;
-                Some(serde_json::json!({
-                    "kind": purpose.kind().as_str(),
-                    "value": purpose.as_str(),
-                    "answer": assessed.outcome.as_str(),
-                }))
-            })
-            .collect();
         // In the order of `KEYS`.
         let values: [Option<Value>; KEYS.len()] = [
             self.check_type.map(|check| check.as_str().into()),
             self.outcome.map(|outcome| outcome.as_str().into()),
-            (!purposes.is_empty()).then(|| purposes.into()),
+            stored_purposes(&self.check_purposes),
+            stored_purposes(&self.flight_review_ratings),
         ];
         stored::information(KEYS.into_iter().zip(values))
     }
+}
+
+/// The purposes as they are stored, in the order of [`CheckPurpose::ALL`],
+/// each once; `None` for none.
+#[cfg(test)]
+fn stored_purposes(assessed: &[AssessedPurpose]) -> Option<Value> {
+    let stored: Vec<Value> = CheckPurpose::ALL
+        .into_iter()
+        .filter_map(|purpose| {
+            let first = assessed.iter().find(|held| held.purpose == purpose)?;
+            Some(stored_purpose(purpose, first.outcome))
+        })
+        .collect();
+    (!stored.is_empty()).then(|| stored.into())
+}
+
+/// One purpose as it is stored, with its outcome.
+fn stored_purpose(purpose: CheckPurpose, outcome: CheckOutcome) -> Value {
+    serde_json::json!({
+        "kind": purpose.kind().as_str(),
+        "value": purpose.as_str(),
+        "answer": outcome.as_str(),
+    })
+}
+
+/// Why stored information of version 2 cannot be rewritten as version 3.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub(crate) enum AssessmentMigrationError {
+    #[error("CASA's information on an assessment of version 2 does not read: {0}")]
+    Unreadable(AssessmentInformationError),
+}
+
+/// CASA's stored information on an assessment of version 2, rewritten as
+/// version 3, for
+/// [`LicensingAuthority::migrate_information`](logbook_shared_kernel::LicensingAuthority::migrate_information);
+/// `entry` is the entry the assessment names. Version 3 asks what a flight
+/// review was for, as a flight test's purposes are asked, each rating with
+/// its outcome, and a flight review has no outcome of its own. So a flight
+/// review's outcome is moved to the class rating of its entry's aircraft
+/// (the owner's decision on au-casa#131): it is taken as for that class
+/// rating only, and not the night VFR rating, until the pilot says
+/// otherwise. One with no outcome, or whose aircraft is in no class, is
+/// given no ratings, for the pilot to answer, and counts for nothing until
+/// then. `entry` must be the real entry, since its aircraft's class is read.
+/// Every other answer, and every other check, is kept as it was.
+pub(super) fn migrate_from_version_2(
+    information: &AuthoritySpecificInformation,
+    entry: &Entry,
+) -> Result<AuthoritySpecificInformation, AssessmentMigrationError> {
+    let answers = stored::answers(information, 2, &VERSION_2_KEYS, true)
+        .and_then(AssessmentInformation::from_answers)
+        .map_err(|unreadable| {
+            AssessmentMigrationError::Unreadable(AssessmentInformationError::from_unreadable(
+                unreadable,
+            ))
+        })?;
+    let mut migrated = information.value().clone();
+    let object = migrated
+        .as_object_mut()
+        .expect("information that reads is a JSON object");
+    if answers.check_type == Some(CheckType::FlightReview) {
+        object.remove(OUTCOME);
+        if let (Some(outcome), Some(class_rating)) = (answers.outcome, guards::class_of(entry)) {
+            object.insert(
+                FLIGHT_REVIEW_RATINGS.to_owned(),
+                vec![stored_purpose(
+                    CheckPurpose::class_rating(class_rating),
+                    outcome,
+                )]
+                .into(),
+            );
+        }
+    }
+    let mut migrated = AuthoritySpecificInformation::new(migrated);
+    questions::ASSESSMENT.stamp(&mut migrated);
+    Ok(migrated)
 }
 
 /// The choice under `key`, read by `parse`, which gives `None` for a
@@ -614,9 +726,9 @@ fn choice<T>(
 }
 
 /// The purposes a stored list holds; `None` when it is not a list of at
-/// least one purpose, each with its outcome and no other key, in the order
-/// of [`CheckPurpose::ALL`] with none twice.
-fn purposes(value: &Value) -> Option<Vec<AssessedPurpose>> {
+/// least one purpose of `offered`, each with its outcome and no other key,
+/// in the order of [`CheckPurpose::ALL`] with none twice.
+fn purposes(value: &Value, offered: &[CheckPurpose]) -> Option<Vec<AssessedPurpose>> {
     let mut previous: Option<usize> = None;
     let mut purposes = Vec::new();
     for item in value.as_array()? {
@@ -624,6 +736,9 @@ fn purposes(value: &Value) -> Option<Vec<AssessedPurpose>> {
         let field = |key| item.get(key).and_then(Value::as_str);
         let position = CheckPurpose::position(field("kind")?, field("value")?)?;
         let purpose = CheckPurpose::ALL[position];
+        if !offered.contains(&purpose) {
+            return None;
+        }
         let outcome = CheckOutcome::parse(field("answer")?)?;
         if previous.is_some_and(|previous| position <= previous) {
             return None;
@@ -635,8 +750,9 @@ fn purposes(value: &Value) -> Option<Vec<AssessedPurpose>> {
 }
 
 /// Stored information without the answers to questions that do not apply
-/// to the assessment `record` (a flight test's own outcome, another check's
-/// purposes), as the host removes them on a save.
+/// to the assessment `record` (a flight test's or a flight review's own
+/// outcome, another check's purposes or ratings), as the host removes them
+/// on a save.
 pub(crate) fn applicable(
     information: &AuthoritySpecificInformation,
     record: Record,
