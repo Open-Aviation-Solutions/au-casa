@@ -249,6 +249,9 @@ impl CasaRequirement {
             Self::SinglePilotIfr => {
                 "Flight or simulated flight under the IFR in a single-pilot operation".to_owned()
             }
+            Self::FlightReview(AircraftClassRating::SingleEngineAeroplane) => {
+                "Flight review for single-engine aeroplanes".to_owned()
+            }
             Self::FlightReview(class_rating) => format!(
                 "Flight review for the {} class rating",
                 class_name(class_rating)
@@ -307,10 +310,18 @@ impl CasaRequirement {
                                      operation, of at least 1 hour and with an approach, in the \
                                      past 6 months"
                 .to_owned(),
+            Self::FlightReview(AircraftClassRating::SingleEngineAeroplane) => {
+                "A flight review for the single-engine aeroplane class rating, or for the \
+                 multi-engine aeroplane class rating, which reg 61.375(4) makes an appropriate \
+                 class rating for a single-engine aeroplane, each successfully completed in an \
+                 aeroplane of its own class, or what reg 61.745(3) counts as one; valid to the \
+                 end of the 24th month after the month it is completed"
+                    .to_owned()
+            }
             Self::FlightReview(class_rating) => format!(
-                "A flight review for the rating, successfully completed in {} or an approved \
-                 flight simulator, or what reg 61.745(3) counts as one; valid to the end of the \
-                 24th month after the month it is completed",
+                "A flight review for the rating, successfully completed in {}, or what reg \
+                 61.745(3) counts as one; valid to the end of the 24th month after the month it \
+                 is completed",
                 with_article(class_name(class_rating))
             ),
             Self::InstrumentProficiencyCheck(check_for) => {
@@ -496,7 +507,9 @@ impl CasaRequirement {
     /// - reg 61.870(4) and (5), to the holder of the IAP 2D or IAP 3D
     ///   instrument endorsement (Part 2 of table 61.890, reg 61.865(2)), and
     ///   reg 61.900(2) to the holder of the IAP 3D one;
-    /// - reg 61.745, to the holder of its aircraft class rating.
+    /// - reg 61.745, to the holder of its aircraft class rating, and for
+    ///   single-engine aeroplanes to the holder of the single-engine or the
+    ///   multi-engine aeroplane class rating (reg 61.375(4)).
     fn applies_to(self, held: &BTreeSet<TermId>) -> bool {
         use InstrumentEndorsement as E;
         let holds = |id: &str| held.contains(&TermId::new(id));
@@ -541,6 +554,12 @@ impl CasaRequirement {
             }
             Self::InstrumentApproaches2D => holds(E::Iap2D.id()),
             Self::InstrumentApproaches3D | Self::ThreeDApproachAssessed => holds(E::Iap3D.id()),
+            // Reg 61.375(4): the multi-engine class rating is an appropriate
+            // class rating for an aeroplane in the single-engine class.
+            Self::FlightReview(AircraftClassRating::SingleEngineAeroplane) => {
+                holds(class_rating_id(AircraftClassRating::SingleEngineAeroplane))
+                    || holds(class_rating_id(AircraftClassRating::MultiEngineAeroplane))
+            }
             Self::FlightReview(class) => holds(class_rating_id(class)),
         }
     }
@@ -773,7 +792,7 @@ pub(super) fn currency(
             (CasaRequirement::SinglePilotIfr, single_pilot_ifr.result()),
             (
                 CasaRequirement::FlightReview(single_engine),
-                single_engine_review.result(),
+                flight_review::either(single_engine_review.result(), multi_engine_review.result()),
             ),
             (
                 CasaRequirement::FlightReview(multi_engine),
@@ -818,7 +837,7 @@ mod tests {
 
     use super::*;
     use crate::logbook::test_support::{
-        aeroplane, approach, assessed, day, entry, informed, night, simulated,
+        aeroplane, approach, assessed, day, entry, flown, informed, night, simulated,
     };
     use crate::logbook::{AssessmentInformation, CheckOutcome, CheckType, EntryInformation};
 
@@ -1153,9 +1172,24 @@ mod tests {
             applying_to(&["single-engine-aeroplane-class-rating"]),
             ["61.745|single-engine-aeroplane"]
         );
+        // Reg 61.375(4): the multi-engine class rating alone is an
+        // appropriate class rating for single-engine aeroplanes too.
         assert_eq!(
             applying_to(&["multi-engine-aeroplane-class-rating"]),
-            ["61.745|multi-engine-aeroplane"]
+            [
+                "61.745|single-engine-aeroplane",
+                "61.745|multi-engine-aeroplane"
+            ]
+        );
+        assert_eq!(
+            applying_to(&[
+                "single-engine-aeroplane-class-rating",
+                "multi-engine-aeroplane-class-rating"
+            ]),
+            [
+                "61.745|single-engine-aeroplane",
+                "61.745|multi-engine-aeroplane"
+            ]
         );
         assert!(applying_to(&["single-engine-helicopter-class-rating"]).is_empty());
     }
@@ -1292,6 +1326,49 @@ mod tests {
                 "61.900(2)",
             ]
         );
+    }
+
+    /// A lapsed single-engine review and a valid multi-engine one: the
+    /// requirement for single-engine aeroplanes is current (reg 61.375(4)).
+    #[test]
+    fn a_multi_engine_review_makes_single_engine_aeroplanes_current() {
+        let logbook = Logbook {
+            entries: vec![
+                entry(aeroplane("s", date!(2021 - 01 - 10))),
+                entry(flown("m", ON, "PA44")),
+            ],
+            assessments: vec![
+                assessed(
+                    "lapsed",
+                    date!(2021 - 01 - 10),
+                    "s",
+                    AssessmentInformation {
+                        check_type: Some(CheckType::FlightReview),
+                        outcome: Some(CheckOutcome::Passed),
+                        check_purposes: Vec::new(),
+                    },
+                ),
+                assessed(
+                    "valid",
+                    ON,
+                    "m",
+                    AssessmentInformation {
+                        check_type: Some(CheckType::FlightReview),
+                        outcome: Some(CheckOutcome::Passed),
+                        check_purposes: Vec::new(),
+                    },
+                ),
+            ],
+        };
+        let results = currency(&Casa::new(), REFERENCE, &logbook);
+        let current = |id: &str| {
+            results
+                .iter()
+                .find(|(requirement, _)| requirement.as_str() == id)
+                .map(|(_, result)| result.is_current())
+        };
+        assert_eq!(current("61.745|single-engine-aeroplane"), Some(true));
+        assert_eq!(current("61.745|multi-engine-aeroplane"), Some(true));
     }
 
     /// Each requirement of regs 61.395(1), (2) and 61.965(a) is answered by
