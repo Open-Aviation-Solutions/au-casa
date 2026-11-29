@@ -253,7 +253,11 @@ to the trait.
   (`61.880|aeroplane`) and one each for its subregulation (2)'s
   multi-engine aeroplanes and helicopters (`61.880|multi-engine-aeroplane`,
   `61.880|multi-engine-helicopter`), with the regulation as its
-  `regulation`; it replaced the bare `61.880` in 0.11.0 (au-casa#58). A
+  `regulation`; it replaced the bare `61.880` in 0.11.0 (au-casa#58). Reg
+  61.970(1), which is per category, has one for the aeroplane category only
+  (`61.970(1)|aeroplane`), and reg 61.970(2), for multi-engine aeroplanes,
+  is bare (`61.970(2)`), each with its subregulation as its `regulation`;
+  these originate here (au-casa#131). A
   multi-engine helicopter, which Part 61 does not define, is a helicopter
   with 2 or more engines. A host may keep an id, so changing one is a breaking
   change. A new check is a `CasaRequirement` variant (a `match` on it will
@@ -276,7 +280,10 @@ to the trait.
   61.855(b) and 61.865(1)), or the multi-crew or air transport
   pilot licence with the aeroplane category rating (reg 61.375(8)(a)(ii),
   (b)(ii)); without one it is left out, as reg 61.965 is without the night
-  VFR rating, and reg 61.395(1) is unchanged. The instrument rating
+  VFR rating, and reg 61.395(1) is unchanged. Reg 61.970(1) applies as reg
+  61.965 does, for the night VFR rating with a title with the aeroplane
+  category rating, and reg 61.970(2) for the night VFR rating with the
+  multi-engine aeroplane class rating (the owner, on au-casa#131). The instrument rating
   gives a privilege in a category or an approach only with its instrument
   endorsement (reg 61.865), so reg 61.870(3) and reg 61.880 apply for the
   aircraft category and class endorsements held (Part 1 of table 61.890), the
@@ -311,8 +318,19 @@ to the trait.
   nothing in the kernel checks and au-casa's test does. A set's members
   apply together, all or none (`applies_to` chooses by kind alone). Its
   kind is recent experience (regs 61.395, 61.870, 61.875 and 61.965) or a
-  periodic assessment (regs 61.745 and 61.880, and regs 61.860(2) and (3)
+  periodic assessment (regs 61.745, 61.880 and 61.970, and regs 61.860(2) and (3)
   and 61.900(2), met by what a test or check included).
+- **The night VFR rating's flight review** (reg 61.970, au-casa#131) counts
+  a flight review passed for the night VFR rating, or a flight test passed
+  for it (paragraphs (a) and (b)), within the previous 24 calendar months
+  (`EventWindow::months`), in an aeroplane or an approved session in a
+  device that represented one (subregulation (1)), or in a multi-engine
+  aeroplane or such a session (subregulation (2)). Not checked, as regs
+  61.745(3B) and 61.395(4)(b) are not: (c), a night VFR endorsement's flight
+  test, which needs the date of the rating's flight test; (d), an operator
+  proficiency check that covers night VFR operations, which is not recorded
+  as covering them; and (e), an operator's training and checking system.
+  Nor are categories other than the aeroplane in subregulation (1).
 - **What a test or check included** (au-casa#116): regs 61.860(2) and (3)
   and 61.900(2) are read from the approaches and capacities recorded on
   every entry that counts for the flight a passed instrument flight test or

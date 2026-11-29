@@ -20,6 +20,7 @@ mod instrument_approaches_2d;
 mod instrument_approaches_3d;
 mod instrument_proficiency_check;
 mod instrument_rating_limits;
+mod night_vfr_flight_review;
 mod renewal;
 mod single_pilot_ifr;
 mod take_offs_and_landings;
@@ -49,6 +50,7 @@ use instrument_approaches_2d::InstrumentApproaches2D;
 use instrument_approaches_3d::InstrumentApproaches3D;
 use instrument_proficiency_check::{InstrumentProficiencyCheck, ProficiencyCheckFor};
 use instrument_rating_limits::{circling_approach, single_pilot_operation};
+use night_vfr_flight_review::{NightVfrFlightReview, NightVfrFlightReviewFor};
 use single_pilot_ifr::SinglePilotIfr;
 use take_offs_and_landings::{TakeOffsAndLandings, TakeOffsOrLandings, TAKE_OFFS_AND_LANDINGS};
 
@@ -72,6 +74,10 @@ enum CasaRequirement {
     SinglePilotIfr,
     /// A flight review for this aircraft class rating.
     FlightReview(AircraftClassRating),
+    /// Reg 61.970's flight review for the night VFR rating, for aeroplanes
+    /// other than multi-engine aeroplanes ((1)) or for multi-engine
+    /// aeroplanes ((2)).
+    NightVfrFlightReview(NightVfrFlightReviewFor),
     /// Reg 61.880's instrument proficiency check, for a category ((1)) or
     /// for multi-engine aeroplanes or helicopters ((2)).
     InstrumentProficiencyCheck(ProficiencyCheckFor),
@@ -112,12 +118,13 @@ const PROFICIENCY_CHECKS: [ProficiencyCheckFor; 7] = [
 /// The requirements, in the order they are reported. Aeroplane recency
 /// comes first, take-offs before landings for each regulation, then
 /// instrument recency, then the flight reviews and the instrument
-/// proficiency checks, as pilot-logbook listed them, then the limits that
+/// proficiency checks, as pilot-logbook listed them, the night VFR rating's
+/// flight reviews after the class ratings', then the limits that
 /// turn on what a test or check included, in their regulations' order;
 /// instrument recency is in reg 61.870's order, with a requirement of its
 /// subregulation (3) for each category in reg 61.015's, and the instrument
 /// proficiency checks in [`PROFICIENCY_CHECKS`]' order.
-const REQUIREMENTS: [CasaRequirement; 29] = [
+const REQUIREMENTS: [CasaRequirement; 31] = [
     CasaRequirement::PassengerDay(TakeOffsOrLandings::TakeOffs),
     CasaRequirement::PassengerDay(TakeOffsOrLandings::Landings),
     CasaRequirement::PassengerNight(TakeOffsOrLandings::TakeOffs),
@@ -137,6 +144,8 @@ const REQUIREMENTS: [CasaRequirement; 29] = [
     CasaRequirement::SinglePilotIfr,
     CasaRequirement::FlightReview(AircraftClassRating::SingleEngineAeroplane),
     CasaRequirement::FlightReview(AircraftClassRating::MultiEngineAeroplane),
+    CasaRequirement::NightVfrFlightReview(NightVfrFlightReviewFor::Category(CATEGORIES[0])),
+    CasaRequirement::NightVfrFlightReview(NightVfrFlightReviewFor::MultiEngineAeroplanes),
     CasaRequirement::InstrumentProficiencyCheck(PROFICIENCY_CHECKS[0]),
     CasaRequirement::InstrumentProficiencyCheck(PROFICIENCY_CHECKS[1]),
     CasaRequirement::InstrumentProficiencyCheck(PROFICIENCY_CHECKS[2]),
@@ -165,6 +174,10 @@ impl CasaRequirement {
             Self::CourseDeviationIndicator => "61.870(7)",
             Self::SinglePilotIfr => "61.875",
             Self::FlightReview(_) => "61.745",
+            Self::NightVfrFlightReview(NightVfrFlightReviewFor::Category(_)) => "61.970(1)",
+            Self::NightVfrFlightReview(NightVfrFlightReviewFor::MultiEngineAeroplanes) => {
+                "61.970(2)"
+            }
             Self::InstrumentProficiencyCheck(_) => "61.880",
             Self::SinglePilotOperation => "61.860(2)",
             Self::CirclingApproach => "61.860(3)",
@@ -182,11 +195,17 @@ impl CasaRequirement {
     /// originate here too (au-casa#67); for reg 61.880, `|` and the
     /// category's stored name (`61.880|aeroplane`), or
     /// `multi-engine-aeroplane` or `multi-engine-helicopter`, which
-    /// originate here too (au-casa#58). Stable: a host may keep it.
+    /// originate here too (au-casa#58); for reg 61.970(1), which is per
+    /// category, `|` and the category's stored name
+    /// (`61.970(1)|aeroplane`), and reg 61.970(2) bare, which originate here
+    /// too (au-casa#131). Stable: a host may keep it.
     fn id(self) -> RequirementId {
         match self {
             Self::FlightReview(class_rating) => self.qualified(class_rating),
-            Self::InstrumentApproachesInCategory(category) => self.qualified(category),
+            Self::InstrumentApproachesInCategory(category)
+            | Self::NightVfrFlightReview(NightVfrFlightReviewFor::Category(category)) => {
+                self.qualified(category)
+            }
             Self::InstrumentProficiencyCheck(check_for) => match check_for {
                 ProficiencyCheckFor::Category(category) => self.qualified(category),
                 ProficiencyCheckFor::MultiEngineAeroplanes => {
@@ -256,6 +275,14 @@ impl CasaRequirement {
                 "Flight review for the {} class rating",
                 class_name(class_rating)
             ),
+            Self::NightVfrFlightReview(NightVfrFlightReviewFor::Category(category)) => format!(
+                "Flight review for the night VFR rating, in {} other than a multi-engine \
+                 aeroplane",
+                with_article(&category.to_string())
+            ),
+            Self::NightVfrFlightReview(NightVfrFlightReviewFor::MultiEngineAeroplanes) => {
+                "Flight review for the night VFR rating, in a multi-engine aeroplane".to_owned()
+            }
             Self::InstrumentProficiencyCheck(check_for) => match check_for {
                 ProficiencyCheckFor::Category(category) => {
                     format!("Instrument proficiency check for the {category} category")
@@ -323,6 +350,19 @@ impl CasaRequirement {
                  61.745(3) counts as one; valid to the end of the 24th month after the month it \
                  is completed",
                 with_article(class_name(class_rating))
+            ),
+            Self::NightVfrFlightReview(check_for) => format!(
+                "A flight review for the rating successfully completed, or the flight test for \
+                 the rating passed, within the previous 24 months, in {} or an approved flight \
+                 simulator",
+                match check_for {
+                    NightVfrFlightReviewFor::Category(category) => {
+                        with_article(&category.to_string())
+                    }
+                    NightVfrFlightReviewFor::MultiEngineAeroplanes => {
+                        "a multi-engine aeroplane".to_owned()
+                    }
+                }
             ),
             Self::InstrumentProficiencyCheck(check_for) => {
                 let (check, completed_in) = match check_for {
@@ -400,6 +440,7 @@ impl CasaRequirement {
             ),
             Self::SinglePilotIfr
             | Self::FlightReview(_)
+            | Self::NightVfrFlightReview(_)
             | Self::InstrumentProficiencyCheck(_)
             | Self::SinglePilotOperation
             | Self::CirclingApproach
@@ -437,12 +478,13 @@ impl CasaRequirement {
     }
 
     /// Recent experience (regs 61.395, 61.870, 61.875 and 61.965), or a
-    /// periodic assessment: a flight review (reg 61.745), an instrument
+    /// periodic assessment: a flight review (regs 61.745 and 61.970), an instrument
     /// proficiency check (reg 61.880), or what a flight test or check
     /// included (regs 61.860(2) and (3), 61.900(2)).
     fn kind(self) -> RequirementKind {
         match self {
             Self::FlightReview(_)
+            | Self::NightVfrFlightReview(_)
             | Self::InstrumentProficiencyCheck(_)
             | Self::SinglePilotOperation
             | Self::CirclingApproach
@@ -509,7 +551,12 @@ impl CasaRequirement {
     ///   reg 61.900(2) to the holder of the IAP 3D one;
     /// - reg 61.745, to the holder of its aircraft class rating, and for
     ///   single-engine aeroplanes to the holder of the single-engine or the
-    ///   multi-engine aeroplane class rating (reg 61.375(4)).
+    ///   multi-engine aeroplane class rating (reg 61.375(4));
+    /// - reg 61.970(1), to the holder of a night VFR rating, for an aircraft
+    ///   of the category, so of the night VFR rating and a title with its
+    ///   category rating, as reg 61.965(a); reg 61.970(2), to the holder of
+    ///   the night VFR rating and the multi-engine aeroplane class rating (the
+    ///   owner, on au-casa#131).
     fn applies_to(self, held: &BTreeSet<TermId>) -> bool {
         use InstrumentEndorsement as E;
         let holds = |id: &str| held.contains(&TermId::new(id));
@@ -561,6 +608,13 @@ impl CasaRequirement {
                     || holds(class_rating_id(AircraftClassRating::MultiEngineAeroplane))
             }
             Self::FlightReview(class) => holds(class_rating_id(class)),
+            Self::NightVfrFlightReview(NightVfrFlightReviewFor::Category(category)) => {
+                holds(NIGHT_VFR_RATING) && holds_pilot_licence_in(held, category)
+            }
+            Self::NightVfrFlightReview(NightVfrFlightReviewFor::MultiEngineAeroplanes) => {
+                holds(NIGHT_VFR_RATING)
+                    && holds(class_rating_id(AircraftClassRating::MultiEngineAeroplane))
+            }
         }
     }
 }
@@ -730,6 +784,12 @@ pub(super) fn currency(
     let counted = || logbook.entries.iter().filter(|entry| casa.counts(entry));
     let mut single_engine_review = FlightReview::new(as_of, single_engine, counted());
     let mut multi_engine_review = FlightReview::new(as_of, multi_engine, counted());
+    let night_vfr_reviews_for = [
+        NightVfrFlightReviewFor::Category(AircraftCategory::Aeroplane),
+        NightVfrFlightReviewFor::MultiEngineAeroplanes,
+    ];
+    let mut night_vfr_reviews = night_vfr_reviews_for
+        .map(|check_for| NightVfrFlightReview::new(as_of, check_for, counted()));
     let mut proficiency_checks = PROFICIENCY_CHECKS.map(|check_for| {
         InstrumentProficiencyCheck::new(as_of, check_for, counted(), &logbook.entries)
     });
@@ -739,6 +799,11 @@ pub(super) fn currency(
         &mut multi_engine_review,
         &mut assessed,
     ];
+    assessment_accumulators.extend(
+        night_vfr_reviews
+            .iter_mut()
+            .map(|check| check as &mut dyn AssessmentAccumulator),
+    );
     assessment_accumulators.extend(
         proficiency_checks
             .iter_mut()
@@ -799,6 +864,17 @@ pub(super) fn currency(
                 multi_engine_review.result(),
             ),
         ])
+        .chain(
+            night_vfr_reviews_for
+                .iter()
+                .zip(&night_vfr_reviews)
+                .map(|(&check_for, check)| {
+                    (
+                        CasaRequirement::NightVfrFlightReview(check_for),
+                        check.result(),
+                    )
+                }),
+        )
         .chain(
             PROFICIENCY_CHECKS
                 .iter()
@@ -1025,11 +1101,12 @@ mod tests {
         assert!(applying_to(&["private-helicopter", "night-vfr-rating"]).is_empty());
     }
 
-    /// Reg 61.965(a) for the night VFR rating with an aeroplane licence; not
-    /// for the rating alone, nor with another category's licence.
+    /// Reg 61.965(a) and reg 61.970(1) for the night VFR rating with an
+    /// aeroplane licence; not for the rating alone, nor with another
+    /// category's licence.
     #[test]
     fn night_vfr_recency_applies_to_the_rating_in_an_aeroplane() {
-        let night_vfr = ["61.965(a)(i)", "61.965(a)(ii)"];
+        let night_vfr = ["61.965(a)(i)", "61.965(a)(ii)", "61.970(1)|aeroplane"];
         assert_eq!(
             applying_to(&["private-aeroplane", "night-vfr-rating"]),
             [PASSENGER.as_slice(), &night_vfr].concat()
@@ -1200,6 +1277,23 @@ mod tests {
         assert!(applying_to(&["single-engine-helicopter-class-rating"]).is_empty());
     }
 
+    /// Reg 61.970(2) for the night VFR rating with the multi-engine
+    /// aeroplane class rating, and not with the single-engine one, nor for
+    /// the class rating alone.
+    #[test]
+    fn the_multi_engine_night_vfr_flight_review_applies_with_the_class_rating() {
+        let multi_engine = |held: &[&str]| applying_to(held).contains(&"61.970(2)".to_owned());
+        assert!(multi_engine(&[
+            "night-vfr-rating",
+            "multi-engine-aeroplane-class-rating"
+        ]));
+        assert!(!multi_engine(&[
+            "night-vfr-rating",
+            "single-engine-aeroplane-class-rating"
+        ]));
+        assert!(!multi_engine(&["multi-engine-aeroplane-class-rating"]));
+    }
+
     /// Every requirement applies to someone, in the order listed.
     #[test]
     fn every_requirement_applies_to_its_holder_in_the_order_listed() {
@@ -1222,8 +1316,16 @@ mod tests {
     #[test]
     fn each_requirement_has_its_kind_set_and_words() {
         for requirement in requirements() {
-            let periodic = ["61.745", "61.880", "61.860(2)", "61.860(3)", "61.900(2)"]
-                .contains(&requirement.regulation);
+            let periodic = [
+                "61.745",
+                "61.970(1)",
+                "61.970(2)",
+                "61.880",
+                "61.860(2)",
+                "61.860(3)",
+                "61.900(2)",
+            ]
+            .contains(&requirement.regulation);
             let kind = if periodic {
                 RequirementKind::PeriodicAssessment
             } else {
@@ -1440,6 +1542,37 @@ mod tests {
         ]
         .map(|(id, found)| (id.to_owned(), found));
         assert_eq!(found, expected);
+    }
+
+    /// Reg 61.970 counts a flight review for the night VFR rating in an
+    /// approved flight simulator, and not in a device that was not approved.
+    #[test]
+    fn the_night_vfr_flight_review_counts_an_approved_session_only() {
+        for approved in [true, false] {
+            let session = informed(
+                EntryInformation {
+                    approved_fstd: Some(approved),
+                    ..EntryInformation::default()
+                },
+                simulated("e", ON, "PA44"),
+            );
+            let review = flight_review(&[(CheckPurpose::NightVfrRating, CheckOutcome::Passed)]);
+            let logbook = Logbook {
+                entries: vec![entry(session)],
+                assessments: vec![assessed("review", ON, "e", review)],
+            };
+            let current: Vec<String> = currency(&Casa::new(), REFERENCE, &logbook)
+                .into_iter()
+                .filter(|(_, result)| result.is_current())
+                .map(|(id, _)| id.as_str().to_owned())
+                .collect();
+            let expected: &[&str] = if approved {
+                &["61.970(1)|aeroplane", "61.970(2)"]
+            } else {
+                &[]
+            };
+            assert_eq!(current, expected, "approved: {approved}");
+        }
     }
 
     /// An approved session counts towards reg 61.870(3) for the category

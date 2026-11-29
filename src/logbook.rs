@@ -249,14 +249,17 @@ impl LicensingAuthority for Casa {
         licence_titles::minimum_ages()
     }
 
-    /// Twenty-six: carrying a passenger by day and at night (reg 61.395(1),
+    /// Thirty-one: carrying a passenger by day and at night (reg 61.395(1),
     /// (2)) and night VFR recency (reg 61.965(a)), each a requirement for
     /// its take-offs and one for its landings, instrument recency (reg
     /// 61.870(2), (3) for each category of reg 61.015, (4) to (7), and reg
     /// 61.875), a flight review for each aeroplane class rating (reg
-    /// 61.745) and an instrument proficiency check for each category and for
-    /// multi-engine aeroplanes and helicopters (reg 61.880). Each has a
-    /// stable id and a name in its regulation's words.
+    /// 61.745), the night VFR rating's flight review in an aeroplane and in a
+    /// multi-engine aeroplane (reg 61.970(1) and (2)), an instrument
+    /// proficiency check for each category and for multi-engine aeroplanes
+    /// and helicopters (reg 61.880), and what a test or check included (regs
+    /// 61.860(2) and (3), 61.900(2)). Each has a stable id and a name in its
+    /// regulation's words.
     fn requirements(&self) -> Vec<Requirement> {
         currency::requirements()
     }
@@ -273,7 +276,10 @@ impl LicensingAuthority for Casa {
     /// 61.870(3) and the instrument proficiency checks for the instrument
     /// endorsements (table 61.890) in their category or multi-engine class,
     /// regs 61.870(4) and (5) for the IAP 2D and IAP 3D instrument
-    /// endorsements, and a flight review for its aircraft class rating.
+    /// endorsements, a flight review for its aircraft class rating, and the
+    /// night VFR rating's flight review (reg 61.970) for the night VFR rating
+    /// with a title with the aeroplane category rating ((1)) or with the
+    /// multi-engine aeroplane class rating ((2)).
     fn requirements_for(&self, held: &BTreeSet<TermId>) -> Vec<Requirement> {
         currency::requirements_for(held)
     }
