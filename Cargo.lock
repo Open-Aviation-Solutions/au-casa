@@ -13,9 +13,9 @@ dependencies = [
 
 [[package]]
 name = "aircraft-type-descriptions"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "54a93f37983d962650938c7614477a14e7e1327edbfc3579312c075265478c7a"
+checksum = "af2ada2d88d3c015f1d469a828e83ec7d1e47010cb1b9d592172759f9e793f4e"
 dependencies = [
  "serde",
  "toml",
@@ -300,9 +300,9 @@ checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
 
 [[package]]
 name = "logbook-shared-kernel"
-version = "0.14.0"
+version = "0.14.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6e3fc0c6f6bbe4309c20a1113809ddd6baac146972bccabd55195bee40410742"
+checksum = "a3d8d377b6d63d610387957eb4677d0a154c059211071434f06bf8dadbbb8eac"
 dependencies = [
  "aircraft-type-descriptions",
  "icao-shared-kernel",
