@@ -270,13 +270,16 @@ impl LicensingAuthority for Casa {
     /// for one authorised to fly at night: the night VFR rating or the
     /// instrument rating with an aeroplane instrument endorsement, or the
     /// multi-crew or air transport pilot licence with the aeroplane category
-    /// rating (table 61.375 item 3, regs 61.865(1) and 61.375(8)), night VFR recency (reg 61.965)
-    /// for the night VFR rating with such a title, instrument recency (regs
-    /// 61.870(2), (6) and (7) and 61.875) for the instrument rating, reg
-    /// 61.870(3) and the instrument proficiency checks for the instrument
-    /// endorsements (table 61.890) in their category or multi-engine class,
-    /// regs 61.870(4) and (5) for the IAP 2D and IAP 3D instrument
-    /// endorsements, a flight review for its aircraft class rating, and the
+    /// rating (table 61.375 item 3, regs 61.865(1) and 61.375(8)), night VFR
+    /// recency (reg 61.965) for the night VFR rating with such a title,
+    /// instrument recency (regs 61.870(2), (6) and (7) and 61.875) and regs
+    /// 61.860(2) and (3) for the instrument rating with an aircraft category
+    /// or class instrument endorsement (Part 1 of table 61.890; reg
+    /// 61.865(1)), reg 61.870(3) and the instrument proficiency checks for the
+    /// instrument endorsements (table 61.890) in their category or
+    /// multi-engine class, reg 61.870(4) for the IAP 2D, and regs 61.870(4),
+    /// (5) and 61.900(2) for the IAP 3D instrument endorsement, each with a
+    /// Part 1 one, a flight review for its aircraft class rating, and the
     /// night VFR rating's flight review (reg 61.970) for the night VFR rating
     /// with a title with the aeroplane category rating ((1)) or with the
     /// multi-engine aeroplane class rating ((2)).

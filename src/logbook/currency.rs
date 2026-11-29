@@ -37,7 +37,7 @@ use time::Date;
 use crate::aircraft::{AircraftCategory, AircraftClassRating};
 use crate::logbook::licence_titles::holds_pilot_licence_in;
 use crate::logbook::ratings_and_endorsements::{
-    class_rating_id, InstrumentEndorsement, INSTRUMENT_RATING, NIGHT_VFR_RATING,
+    class_rating_id, InstrumentEndorsement, NIGHT_VFR_RATING,
 };
 use crate::logbook::{class_name, Casa};
 
@@ -542,7 +542,9 @@ impl CasaRequirement {
     ///   of a particular category, here an aeroplane, so of the night VFR
     ///   rating and a title with the aeroplane category rating;
     /// - regs 61.860(2) and (3), 61.870(2), (6) and (7) and 61.875, to the
-    ///   holder of an instrument rating;
+    ///   holder of an instrument rating with an aircraft category or class
+    ///   instrument endorsement (Part 1 of table 61.890), since without one
+    ///   the rating gives no privilege in any aircraft (reg 61.865(1));
     /// - reg 61.870(3), for a category, and reg 61.880(1), to the holder of
     ///   an instrument endorsement in that category (Part 1 of table 61.890),
     ///   since without one the rating gives no privilege in it (reg
@@ -551,7 +553,8 @@ impl CasaRequirement {
     ///   helicopter instrument endorsement;
     /// - reg 61.870(4) and (5), to the holder of the IAP 2D or IAP 3D
     ///   instrument endorsement (Part 2 of table 61.890, reg 61.865(2)), and
-    ///   reg 61.900(2) to the holder of the IAP 3D one;
+    ///   reg 61.900(2) to the holder of the IAP 3D one, each with a Part 1
+    ///   endorsement too, as above;
     /// - reg 61.745, to the holder of its aircraft class rating, and for
     ///   single-engine aeroplanes to the holder of the single-engine or the
     ///   multi-engine aeroplane class rating (reg 61.375(4));
@@ -567,6 +570,13 @@ impl CasaRequirement {
             E::ALL.into_iter().any(|endorsement| {
                 endorsement.category() == Some(category) && holds(endorsement.id())
             })
+        };
+        // Reg 61.865(1): the instrument rating is exercised in an aircraft
+        // only with its Part 1 endorsement (au-casa#129).
+        let part_1_endorsement = || {
+            E::ALL
+                .into_iter()
+                .any(|endorsement| endorsement.category().is_some() && holds(endorsement.id()))
         };
         let aeroplane_licence = || holds_pilot_licence_in(held, AircraftCategory::Aeroplane);
         // Table 61.375 item 3: an operation at night under the VFR needs the
@@ -591,7 +601,7 @@ impl CasaRequirement {
             | Self::CourseDeviationIndicator
             | Self::SinglePilotIfr
             | Self::SinglePilotOperation
-            | Self::CirclingApproach => holds(INSTRUMENT_RATING),
+            | Self::CirclingApproach => part_1_endorsement(),
             Self::InstrumentApproachesInCategory(category)
             | Self::InstrumentProficiencyCheck(ProficiencyCheckFor::Category(category)) => {
                 instrument_endorsement_in(category)
@@ -602,8 +612,10 @@ impl CasaRequirement {
             Self::InstrumentProficiencyCheck(ProficiencyCheckFor::MultiEngineHelicopters) => {
                 holds(E::MultiEngineHelicopter.id())
             }
-            Self::InstrumentApproaches2D => holds(E::Iap2D.id()),
-            Self::InstrumentApproaches3D | Self::ThreeDApproachAssessed => holds(E::Iap3D.id()),
+            Self::InstrumentApproaches2D => holds(E::Iap2D.id()) && part_1_endorsement(),
+            Self::InstrumentApproaches3D | Self::ThreeDApproachAssessed => {
+                holds(E::Iap3D.id()) && part_1_endorsement()
+            }
             // Reg 61.375(4): the multi-engine class rating is an appropriate
             // class rating for an aeroplane in the single-engine class.
             Self::FlightReview(AircraftClassRating::SingleEngineAeroplane) => {
@@ -710,18 +722,16 @@ pub(super) fn left_out_until(
     (!parts.is_empty()).then(|| parts.join(" and "))
 }
 
-/// `held`, with what holding it implies: an instrument endorsement of table
-/// 61.890 the instrument rating, which its applicant must hold (reg
-/// 61.905(1)(a)), and the IAP 3D instrument endorsement the IAP 2D one,
-/// which its applicant must hold (item 9 of table 61.890, column 3, under
-/// reg 61.905(1)(b)). So a pilot who records an endorsement and not what it
-/// is granted on is not given only some of the rows it implies.
+/// `held`, with what holding it implies: the IAP 3D instrument endorsement
+/// the IAP 2D one, which its applicant must hold (item 9 of table 61.890,
+/// column 3, under reg 61.905(1)(b)). So a pilot who records the IAP 3D
+/// endorsement and not the IAP 2D one is not given only some of its rows.
+/// The instrument rating, which an endorsement's applicant must hold (reg
+/// 61.905(1)(a)), is not implied: no row reads it, as each of its rows needs
+/// a Part 1 endorsement instead (reg 61.865(1)).
 fn with_implied(held: &BTreeSet<TermId>) -> BTreeSet<TermId> {
     let holds = |endorsement: InstrumentEndorsement| held.contains(&TermId::new(endorsement.id()));
     let mut implied = held.clone();
-    if InstrumentEndorsement::ALL.into_iter().any(holds) {
-        implied.insert(TermId::new(INSTRUMENT_RATING));
-    }
     if holds(InstrumentEndorsement::Iap3D) {
         implied.insert(TermId::new(InstrumentEndorsement::Iap2D.id()));
     }
@@ -1117,7 +1127,9 @@ mod tests {
     /// The instrument rating with only the single-engine aeroplane
     /// instrument endorsement: instrument recency, reg 61.870(3) and the
     /// instrument proficiency check for aeroplanes only, and neither 2D nor
-    /// 3D without their endorsements.
+    /// 3D without their endorsements. The rating alone gives nothing, as it
+    /// is exercised in no aircraft without a Part 1 endorsement (reg
+    /// 61.865(1)).
     #[test]
     fn the_instrument_rating_applies_in_its_endorsements_categories() {
         assert_eq!(
@@ -1136,11 +1148,11 @@ mod tests {
                 "61.860(3)",
             ]
         );
-        assert_eq!(applying_to(&["instrument-rating"]), INSTRUMENT_RATING_ROWS);
+        assert!(applying_to(&["instrument-rating"]).is_empty());
     }
 
-    /// The instrument rating's own rows, which any instrument endorsement
-    /// implies.
+    /// The instrument rating's own rows, which any aircraft category or class
+    /// instrument endorsement brings.
     const INSTRUMENT_RATING_ROWS: [&str; 6] = [
         "61.870(2)",
         "61.870(6)",
@@ -1153,7 +1165,9 @@ mod tests {
     /// Each aircraft category or class instrument endorsement makes reg
     /// 61.870(3) and the instrument proficiency check apply for its category,
     /// and a multi-engine one the check for its multi-engine aircraft too,
-    /// besides the instrument rating's rows.
+    /// besides the instrument rating's rows. An instrument approach
+    /// endorsement adds its own rows to a Part 1 endorsement's, and alone
+    /// gives none.
     #[test]
     fn each_instrument_endorsement_applies_in_its_category() {
         let cases = [
@@ -1193,11 +1207,6 @@ mod tests {
                 "airship-instrument-endorsement",
                 vec!["61.870(3)|airship", "61.880|airship"],
             ),
-            ("iap-2d-instrument-endorsement", vec!["61.870(4)"]),
-            (
-                "iap-3d-instrument-endorsement",
-                vec!["61.870(4)", "61.870(5)", "61.900(2)"],
-            ),
         ];
         for (endorsement, expected) in cases {
             let applying = applying_to(&[endorsement]);
@@ -1207,38 +1216,41 @@ mod tests {
             assert_eq!(rating, INSTRUMENT_RATING_ROWS, "{endorsement}");
             assert_eq!(own, expected, "{endorsement}");
         }
+        for (endorsement, expected) in [
+            ("iap-2d-instrument-endorsement", vec!["61.870(4)"]),
+            (
+                "iap-3d-instrument-endorsement",
+                vec!["61.870(4)", "61.870(5)", "61.900(2)"],
+            ),
+        ] {
+            assert!(applying_to(&[endorsement]).is_empty(), "{endorsement}");
+            let part_1 = applying_to(&["gyroplane-instrument-endorsement"]);
+            let own: Vec<String> = applying_to(&["gyroplane-instrument-endorsement", endorsement])
+                .into_iter()
+                .filter(|id| !part_1.contains(id))
+                .collect();
+            assert_eq!(own, expected, "{endorsement}");
+        }
     }
 
-    /// An endorsement recorded without the instrument rating implies it, and
-    /// the IAP 3D instrument endorsement without the IAP 2D one implies that.
+    /// The IAP 3D instrument endorsement recorded without the IAP 2D one
+    /// implies it.
     #[test]
     fn an_endorsement_implies_what_it_is_granted_on() {
         assert_eq!(
             applying_to(&[
                 "single-engine-aeroplane-instrument-endorsement",
-                "iap-2d-instrument-endorsement"
+                "iap-3d-instrument-endorsement"
             ]),
             [
                 "61.870(2)",
                 "61.870(3)|aeroplane",
                 "61.870(4)",
-                "61.870(6)",
-                "61.870(7)",
-                "61.875",
-                "61.880|aeroplane",
-                "61.860(2)",
-                "61.860(3)",
-            ]
-        );
-        assert_eq!(
-            applying_to(&["instrument-rating", "iap-3d-instrument-endorsement"]),
-            [
-                "61.870(2)",
-                "61.870(4)",
                 "61.870(5)",
                 "61.870(6)",
                 "61.870(7)",
                 "61.875",
+                "61.880|aeroplane",
                 "61.860(2)",
                 "61.860(3)",
                 "61.900(2)",
