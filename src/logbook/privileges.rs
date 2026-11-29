@@ -185,6 +185,10 @@ impl Held {
     /// flight review and with a passenger on reg 61.395(2) too; none where
     /// none does:
     ///
+    /// - the multi-crew or air transport pilot licence with the aeroplane
+    ///   category rating (reg 61.375(8)(a)(ii), (b)(ii)), on nothing more,
+    ///   whatever rating is held too, as the owner decided (regs 61.965 and
+    ///   61.970 do not apply to its holder);
     /// - the night VFR rating (reg 61.955), on its recent experience (reg
     ///   61.965) and its flight review (reg 61.970(1), or (2) in a
     ///   multi-engine aeroplane), where one of those applies;
@@ -192,9 +196,7 @@ impl Held {
     ///   aeroplane instrument endorsement (reg 61.865(1)), the multi-engine
     ///   one for a multi-engine aeroplane (table 61.890 item 2), on the
     ///   instrument proficiency check for aeroplanes (reg 61.880(1)), and for
-    ///   multi-engine aeroplanes (reg 61.880(2)(a)), where those apply;
-    /// - the multi-crew or air transport pilot licence with the aeroplane
-    ///   category rating (reg 61.375(8)(a)(ii), (b)(ii)), on nothing more.
+    ///   multi-engine aeroplanes (reg 61.880(2)(a)), where those apply.
     ///
     /// The night VFR rating's route is taken where the instrument rating's
     /// is held too, as the owner decided: if its requirements lapse while
@@ -225,14 +227,16 @@ impl Held {
         .map(R::InstrumentProficiencyCheck)
         .collect();
         let mut rests_on: Vec<R> = aircraft.flight_review().into_iter().collect();
-        if night_vfr
+        if self.holds("multi-crew-aeroplane") || self.holds("air-transport-aeroplane") {
+            // The licence's own route, on nothing more.
+        } else if night_vfr
             .iter()
             .any(|requirement| requirement.applies_to(&self.0))
         {
             rests_on.extend(night_vfr);
         } else if applies(&checks) {
             rests_on.extend(checks);
-        } else if !(self.holds("multi-crew-aeroplane") || self.holds("air-transport-aeroplane")) {
+        } else {
             return None;
         }
         self.vfr_privilege(
@@ -541,7 +545,9 @@ at-night-under-the-vfr|multi-engine-aeroplane
     /// night VFR rating's rules do not for a single-engine class rating held
     /// without an aeroplane licence, so there is no card at night, and with
     /// an aeroplane instrument endorsement the instrument rating's route is
-    /// taken instead.
+    /// taken instead. The multi-crew and air transport pilot licences' own
+    /// route comes first, on the class's flight review and the passenger
+    /// rules, whatever rating is held too.
     #[test]
     fn at_night_through_a_route_that_applies() {
         let at_night = |ids: &str| shown(ids, "at-night");
@@ -556,6 +562,18 @@ at-night-under-the-vfr|multi-engine-aeroplane
             ),
             "at-night-under-the-vfr|single-engine-aeroplane
   As pilot in command or co-pilot: 61.745|single-engine-aeroplane 61.880|aeroplane"
+        );
+        assert_eq!(
+            at_night(
+                "air-transport-aeroplane multi-engine-aeroplane-class-rating night-vfr-rating \
+                 instrument-rating multi-engine-aeroplane-instrument-endorsement"
+            ),
+            "at-night-under-the-vfr|single-engine-aeroplane
+  As pilot in command or co-pilot: 61.745|single-engine-aeroplane
+  Taking off and landing with a passenger: 61.745|single-engine-aeroplane 61.395(2)(a) 61.395(2)(b)
+at-night-under-the-vfr|multi-engine-aeroplane
+  As pilot in command or co-pilot: 61.745|multi-engine-aeroplane
+  Taking off and landing with a passenger: 61.745|multi-engine-aeroplane 61.395(2)(a) 61.395(2)(b)"
         );
     }
 

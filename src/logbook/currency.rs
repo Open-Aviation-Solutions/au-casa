@@ -543,7 +543,10 @@ impl CasaRequirement {
     ///   alone does not authorise it;
     /// - reg 61.965(a), to the holder of a night VFR rating, in an aircraft
     ///   of a particular category, here an aeroplane, so of the night VFR
-    ///   rating and a title with the aeroplane category rating;
+    ///   rating and a title with the aeroplane category rating, but not to the
+    ///   holder of the multi-crew or air transport pilot licence with the
+    ///   aeroplane category rating, who flies at night on the licence (reg
+    ///   61.375(8)(b)(ii); the owner, on au-casa#129), nor do reg 61.970's;
     /// - regs 61.860(2) and (3), 61.870(2), (6) and (7) and 61.875, to the
     ///   holder of an instrument rating with an aircraft category or class
     ///   instrument endorsement (Part 1 of table 61.890), since without one
@@ -595,10 +598,19 @@ impl CasaRequirement {
                 || holds("multi-crew-aeroplane")
                 || holds("air-transport-aeroplane")
         };
+        // Reg 61.375(8)(b)(ii): the multi-crew or air transport pilot
+        // licence holder flies an aeroplane at night on the licence, not on
+        // the night VFR rating, so its rules do not apply to them (the
+        // owner, on au-casa#129).
+        let night_vfr_rating = || {
+            holds(NIGHT_VFR_RATING)
+                && !holds("multi-crew-aeroplane")
+                && !holds("air-transport-aeroplane")
+        };
         match self {
             Self::PassengerDay(_) => aeroplane_licence(),
             Self::PassengerNight(_) => aeroplane_licence() && authorised_at_night(),
-            Self::NightVfr(_) => holds(NIGHT_VFR_RATING) && aeroplane_licence(),
+            Self::NightVfr(_) => night_vfr_rating() && aeroplane_licence(),
             Self::InstrumentApproaches
             | Self::AzimuthGuidance
             | Self::CourseDeviationIndicator
@@ -627,10 +639,10 @@ impl CasaRequirement {
             }
             Self::FlightReview(class) => holds(class_rating_id(class)),
             Self::NightVfrFlightReview(NightVfrFlightReviewFor::Aeroplanes) => {
-                holds(NIGHT_VFR_RATING) && holds_pilot_licence_in(held, AircraftCategory::Aeroplane)
+                night_vfr_rating() && aeroplane_licence()
             }
             Self::NightVfrFlightReview(NightVfrFlightReviewFor::MultiEngineAeroplanes) => {
-                holds(NIGHT_VFR_RATING)
+                night_vfr_rating()
                     && holds(class_rating_id(AircraftClassRating::MultiEngineAeroplane))
             }
         }
@@ -1125,6 +1137,26 @@ mod tests {
         );
         assert!(applying_to(&["night-vfr-rating"]).is_empty());
         assert!(applying_to(&["private-helicopter", "night-vfr-rating"]).is_empty());
+    }
+
+    /// The multi-crew or air transport pilot licence holder flies at night
+    /// on the licence (reg 61.375(8)(b)(ii)), so the night VFR rating's
+    /// rules, regs 61.965 and 61.970(1) and (2), do not apply to them.
+    #[test]
+    fn night_vfr_rules_do_not_apply_with_a_licence_for_night() {
+        for licence in ["multi-crew-aeroplane", "air-transport-aeroplane"] {
+            let applying = applying_to(&[
+                licence,
+                "night-vfr-rating",
+                "multi-engine-aeroplane-class-rating",
+            ]);
+            assert!(
+                !applying
+                    .iter()
+                    .any(|id| id.starts_with("61.965") || id.starts_with("61.970")),
+                "{licence}: {applying:?}"
+            );
+        }
     }
 
     /// The instrument rating with only the single-engine aeroplane

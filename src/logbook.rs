@@ -283,7 +283,10 @@ impl LicensingAuthority for Casa {
     /// Part 1 one, a flight review for its aircraft class rating, and the
     /// night VFR rating's flight review (reg 61.970) for the night VFR rating
     /// with a title with the aeroplane category rating ((1)) or with the
-    /// multi-engine aeroplane class rating ((2)).
+    /// multi-engine aeroplane class rating ((2)); neither reg 61.965 nor reg
+    /// 61.970 for the holder of the multi-crew or air transport pilot licence
+    /// with the aeroplane category rating, who flies at night on the licence
+    /// (reg 61.375(8)(b)(ii)).
     fn requirements_for(&self, held: &BTreeSet<TermId>) -> Vec<Requirement> {
         currency::requirements_for(held)
     }

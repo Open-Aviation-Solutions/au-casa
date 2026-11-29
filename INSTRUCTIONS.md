@@ -286,7 +286,10 @@ to the trait.
   VFR rating, and reg 61.395(1) is unchanged. Reg 61.970(1) applies as reg
   61.965 does, for the night VFR rating with a title with the aeroplane
   category rating, and reg 61.970(2) for the night VFR rating with the
-  multi-engine aeroplane class rating (the owner, on au-casa#131). Reg
+  multi-engine aeroplane class rating (the owner, on au-casa#131). Neither
+  reg 61.965 nor reg 61.970 applies to the holder of the multi-crew or air
+  transport pilot licence with the aeroplane category rating, who flies at
+  night on the licence (reg 61.375(8)(b)(ii); the owner, on au-casa#129). Reg
   61.970 counts a session in any approved flight simulation training device
   as "an approved flight simulator", since a session does not record the
   device's kind, as reg 61.395(2) does; and reads (2)'s "multi-engine
@@ -416,11 +419,11 @@ fly (the single-engine class with either aeroplane class rating, reg
 class rating, until type ratings are listed (#101); and "Under the IFR" for
 each category with a Part 1 instrument endorsement. A card's `aircraft` is the
 class or category flown, not the rating held. At night is through the first
-route whose own night requirement applies: the night VFR rating (regs 61.965,
-61.970), else the instrument rating with an aeroplane endorsement (the
-multi-engine one for a multi-engine aeroplane; reg 61.880), else the
-multi-crew or air transport pilot licence (reg 61.375(8)), with no card where
-none does; with both ratings the night VFR rating's rules alone, which errs
+route whose own night requirement applies: the multi-crew or air transport
+pilot licence (reg 61.375(8)), on nothing more, whatever rating is held too;
+else the night VFR rating (regs 61.965, 61.970); else the instrument rating
+with an aeroplane endorsement (the multi-engine one for a multi-engine
+aeroplane; reg 61.880), with no card where none does; with both ratings the night VFR rating's rules alone, which errs
 cautiously. The VFR parts are "As pilot in command or co-pilot" ("As co-pilot"
 where the only aeroplane licence is the multi-crew pilot licence, reg 61.635)
 and "Taking off and landing with a passenger" (reg 61.395); the IFR parts are
