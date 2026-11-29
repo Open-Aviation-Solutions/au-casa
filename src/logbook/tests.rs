@@ -1698,10 +1698,30 @@ fn what_a_migration_of_version_2_keeps(#[case] answers: Value) {
 }
 
 /// A flight review of version 2 whose aircraft is in no class, a
-/// multi-engine helicopter's, can't be taken as for a class rating, and
-/// version 2 had no ratings to answer, nor any other key.
+/// multi-engine helicopter's, can't be taken as for a class rating: it is
+/// given no ratings, so the pilot is asked what it was for, and counts for
+/// nothing until then.
+#[test]
+fn a_flight_review_at_version_2_in_no_class_is_left_for_the_pilot() {
+    let stored = json!({"_version": 2, "check_type": "flight_review", "outcome": "passed"});
+    let migrated = assessment_migrated_in("EC35", stored).unwrap().unwrap();
+    assert_eq!(
+        migrated,
+        json!({"_version": 3, "check_type": "flight_review"})
+    );
+    let assessment = an_assessment();
+    let entry = test_support::entry(test_support::flown("e1", date!(2026 - 11 - 06), "EC35"));
+    let record = Record::Assessment {
+        assessment: &assessment,
+        entry: &entry,
+    };
+    assert!(!questions::ASSESSMENT
+        .required_unanswered_for(record, Some(&AuthoritySpecificInformation::new(migrated)))
+        .is_empty());
+}
+
+/// Version 2 had no ratings to answer, nor any other key.
 #[rstest]
-#[case::no_class("EC35", json!({"_version": 2, "check_type": "flight_review", "outcome": "passed"}), "in no aircraft class")]
 #[case::ratings_in_version_2("C172", json!({"_version": 2, "check_type": "flight_review", "flight_review_ratings": [
     {"kind": "operational_rating", "value": "night_vfr_rating", "answer": "passed"}
 ]}), "has no key")]

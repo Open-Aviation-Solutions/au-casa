@@ -266,11 +266,18 @@ fn for_assessment() -> Questions {
                             .into_iter()
                             .filter(|rating| rating.kind() == kind)
                             .map(|rating| {
-                                // "A flight review for the rating".
-                                let regulation = if kind == PurposeKind::ClassRating {
-                                    "61.745(1)"
-                                } else {
-                                    "61.970"
+                                // "A flight review for the rating", decided for
+                                // each rating, so that one added to `REVIEWED`
+                                // fails here until it is.
+                                let regulation = match rating {
+                                    CheckPurpose::SingleEngineAeroplaneClassRating
+                                    | CheckPurpose::MultiEngineAeroplaneClassRating
+                                    | CheckPurpose::SingleEngineHelicopterClassRating
+                                    | CheckPurpose::PoweredLiftAircraftClassRating
+                                    | CheckPurpose::SingleEngineGyroplaneClassRating
+                                    | CheckPurpose::AirshipClassRating => "61.745(1)",
+                                    CheckPurpose::NightVfrRating => "61.970",
+                                    other => unreachable!("no regulation decided for {other:?}"),
                                 };
                                 choice(rating.as_str(), rating.label(), regulation)
                             })

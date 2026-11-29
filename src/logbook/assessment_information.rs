@@ -574,7 +574,7 @@ impl AssessmentInformation {
     /// ratings the same way, each one of [`CheckPurpose::REVIEWED`]. An empty
     /// list is refused, as no purposes are stored as no key. An answer to a
     /// question that does not apply (a flight test's or a flight review's own
-    /// outcome, another check's purposes) is read here as stored; the checks
+    /// outcome, another check's purposes or ratings) is read here as stored; the checks
     /// read the information without those answers ([`applicable`]), as the
     /// host removes them on a save.
     pub fn read(
@@ -667,12 +667,6 @@ fn stored_purpose(purpose: CheckPurpose, outcome: CheckOutcome) -> Value {
 pub(crate) enum AssessmentMigrationError {
     #[error("CASA's information on an assessment of version 2 does not read: {0}")]
     Unreadable(AssessmentInformationError),
-    #[error(
-        "a flight review of version 2 is taken as one for the class rating of its entry's \
-         aircraft, and this one's aircraft is in no aircraft class (reg 61.020): record which \
-         rating it was for under \"{FLIGHT_REVIEW_RATINGS}\""
-    )]
-    NoClass,
 }
 
 /// CASA's stored information on an assessment of version 2, rewritten as
@@ -684,10 +678,10 @@ pub(crate) enum AssessmentMigrationError {
 /// review's outcome is moved to the class rating of its entry's aircraft
 /// (the owner's decision on au-casa#131): it is taken as for that class
 /// rating only, and not the night VFR rating, until the pilot says
-/// otherwise. One with no outcome is given no ratings, for the pilot to
-/// answer; one with an outcome whose aircraft is in no class is refused, for
-/// the pilot to say which rating it was for. Every other answer, and every
-/// other check, is kept as it was.
+/// otherwise. One with no outcome, or whose aircraft is in no class, is
+/// given no ratings, for the pilot to answer, and counts for nothing until
+/// then. `entry` must be the real entry, since its aircraft's class is read.
+/// Every other answer, and every other check, is kept as it was.
 pub(super) fn migrate_from_version_2(
     information: &AuthoritySpecificInformation,
     entry: &Entry,
@@ -705,8 +699,7 @@ pub(super) fn migrate_from_version_2(
         .expect("information that reads is a JSON object");
     if answers.check_type == Some(CheckType::FlightReview) {
         object.remove(OUTCOME);
-        if let Some(outcome) = answers.outcome {
-            let class_rating = guards::class_of(entry).ok_or(AssessmentMigrationError::NoClass)?;
+        if let (Some(outcome), Some(class_rating)) = (answers.outcome, guards::class_of(entry)) {
             object.insert(
                 FLIGHT_REVIEW_RATINGS.to_owned(),
                 vec![stored_purpose(
@@ -758,7 +751,8 @@ fn purposes(value: &Value, offered: &[CheckPurpose]) -> Option<Vec<AssessedPurpo
 
 /// Stored information without the answers to questions that do not apply
 /// to the assessment `record` (a flight test's or a flight review's own
-/// outcome, another check's purposes), as the host removes them on a save.
+/// outcome, another check's purposes or ratings), as the host removes them
+/// on a save.
 pub(crate) fn applicable(
     information: &AuthoritySpecificInformation,
     record: Record,

@@ -526,8 +526,7 @@ entry and for an assessment, and refuses by the kernel's kinds: newer than the
 current version, older than every migration kept (version 0 of an entry; any
 version before 2 of an assessment, as none is kept) and not readable
 (information with no version, that is not an object, of version 1 of an
-entry or version 2 of an assessment that does not read, or of version 2 of a
-flight review with an outcome whose aircraft is in no class). Version 2 of an
+entry or version 2 of an assessment that does not read). Version 2 of an
 entry or version 3 of an assessment gives `Ok(None)` on its version alone, without its answers read (`Ok(None)` is not a
 check of them, which is `problems_for`'s: the owner's decision on
 logbook-shared-kernel#45).
@@ -544,10 +543,11 @@ which asks what a flight review was for: a flight review's outcome is moved
 to the class rating of its entry's aircraft (`flight_review_ratings`), so
 that it is taken as a class rating review only, and counts for no night VFR
 rating review until the pilot says otherwise (the owner's decision); one
-with no outcome is restamped, for the pilot to answer, and one whose
-aircraft is in no class is refused as not readable, for the pilot to say
-which rating it was for, as nothing else is guessed. Every other answer and
-check is kept. An earlier one, `AssessmentInformation::migrate_from_version_1`
+with no outcome, or whose aircraft is in no class, is restamped with no
+ratings, for the pilot to answer, and counts for nothing until then, as
+nothing else is guessed. Every other answer and check is kept. An
+assessment's migration reads the real entry it names, so the host passes
+that entry, not a stand-in. An earlier one, `AssessmentInformation::migrate_from_version_1`
 (run by pilot-logbook#206's `make migrate-assessment-purposes`), was removed
 in 0.7.0: it was written over the typed reader, which is no longer public, and
 the data repository was past it. It is in the history before 0.7.0.

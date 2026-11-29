@@ -95,8 +95,9 @@ pub(crate) fn information(entry: &Entry) -> Option<EntryInformation> {
 }
 
 /// CASA's information on an assessment, read as it is stored, without the
-/// answers to questions that do not apply to it (a flight test's own
-/// outcome, another check's purposes), as for an entry; `None` when the
+/// answers to questions that do not apply to it (a flight test's or a
+/// flight review's own outcome, another check's purposes or ratings), as for
+/// an entry; `None` when the
 /// assessment has none, or has information that cannot be read as stored.
 /// `entry` is the entry the assessment names.
 pub(crate) fn assessment_information(
@@ -115,7 +116,8 @@ pub(crate) fn assessment_information(
 /// answer, for an assessment whose entry is not at hand; `None` as for
 /// [`assessment_information`]. A question on an assessment applies by its
 /// other answers only, never by its entry, so the answers that do not apply
-/// are a flight test's own outcome and another check's purposes, which a
+/// are a flight test's or a flight review's own outcome and another check's
+/// purposes or ratings, which a
 /// reader that goes by the check type does not read.
 pub(crate) fn stored_assessment_information(
     assessment: &Assessment,
@@ -362,8 +364,10 @@ impl LicensingAuthority for Casa {
     /// version 2 is rewritten as version 3, a flight review's outcome moved
     /// to the class rating of its entry's aircraft
     /// (`assessment_information::migrate_from_version_2`), and refused as not
-    /// readable when it does not read as version 2, or is a flight review
-    /// with an outcome whose aircraft is in no class. Information of the
+    /// readable when it does not read as version 2; one whose aircraft is
+    /// in no class is given no ratings, for the pilot to answer. It reads the
+    /// class of the real entry the assessment names, so the host must pass
+    /// that entry, not a stand-in. Information of the
     /// current version (2 of an entry, 3 of an assessment) gives `Ok(None)`
     /// on its version alone, without its answers read: that is not a check of
     /// them, which is `problems_for`'s. No older version of an assessment is
