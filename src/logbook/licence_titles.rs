@@ -54,13 +54,26 @@ pub(crate) fn licence_titles() -> Vec<LicenceTitleTerm> {
 /// 61.010, which the glider pilot licence is not) whose category rating it
 /// is.
 pub(crate) fn holds_pilot_licence_in(held: &BTreeSet<TermId>, category: AircraftCategory) -> bool {
+    !pilot_licences_in(held, category).is_empty()
+}
+
+/// The pilot licences (reg 61.010) of the titles in `held`, by their ids,
+/// with the category rating for `category`.
+pub(crate) fn pilot_licences_in(
+    held: &BTreeSet<TermId>,
+    category: AircraftCategory,
+) -> Vec<FlightCrewLicence> {
     let annex_1 = ANNEX_1_TITLES.into_iter().filter_map(part61_term);
     let national = NATIONAL_TITLES.into_iter().map(NationalTitle::part61_term);
-    annex_1.chain(national).any(|part61| {
-        part61.licence.is_pilot_licence()
-            && part61.category_rating == Some(category)
-            && held.contains(&term(part61).id)
-    })
+    annex_1
+        .chain(national)
+        .filter(|part61| {
+            part61.licence.is_pilot_licence()
+                && part61.category_rating == Some(category)
+                && held.contains(&term(*part61).id)
+        })
+        .map(|part61| part61.licence)
+        .collect()
 }
 
 /// Every title of the kernel and of CASA's own, each with its Part 61 term.

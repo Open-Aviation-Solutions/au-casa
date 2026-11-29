@@ -29,6 +29,7 @@ mod currency;
 mod entry_information;
 mod guards;
 mod licence_titles;
+mod privileges;
 mod questions;
 mod ratings_and_endorsements;
 mod stored;
@@ -50,8 +51,8 @@ use logbook_shared_kernel::{
     AircraftCharacteristic, AircraftDescription, Assessment, AuthorityId,
     AuthoritySpecificInformation, AuthorityTotal, Classification, Condition, CurrencyResult,
     DateRange, Entry, EntryField, LicenceProblem, LicenceTitleId, LicenceTitleTerm,
-    LicensingAuthority, Logbook, MigrationRefused, Problem, ProblemAt, ProblemKind, Questions,
-    Record, Requirement, RequirementId, Subject, Term, TermId,
+    LicensingAuthority, Logbook, MigrationRefused, Privilege, Problem, ProblemAt, ProblemKind,
+    Questions, Record, Requirement, RequirementId, Subject, Term, TermId,
 };
 use time::Date;
 
@@ -281,10 +282,36 @@ impl LicensingAuthority for Casa {
     /// (5) and 61.900(2) for the IAP 3D instrument endorsement, each with a
     /// Part 1 one, a flight review for its aircraft class rating, and the
     /// night VFR rating's flight review (reg 61.970) for the night VFR rating
-    /// with a title with the aeroplane category rating ((1)) or with the
-    /// multi-engine aeroplane class rating ((2)).
+    /// with a title with the aeroplane category rating ((1)), and with the
+    /// multi-engine aeroplane class rating as well ((2)); neither reg 61.965
+    /// nor reg 61.970 for a pilot who flies at night on the licence: the
+    /// holder of the air transport pilot licence with the aeroplane category
+    /// rating (reg 61.375(8)(b)(ii)), or of the multi-crew pilot licence with
+    /// it as the only aeroplane licence (reg 61.375(8)(a)(ii)).
     fn requirements_for(&self, held: &BTreeSet<TermId>) -> Vec<Requirement> {
         currency::requirements_for(held)
+    }
+
+    /// "By day under the VFR" for each class of aeroplane the pilot may fly
+    /// (the single-engine class with either aeroplane class rating, reg
+    /// 61.375(4)), or for the aeroplane category with an aeroplane licence
+    /// and no class rating; "At night under the VFR" for each of those where
+    /// night is authorised (the night VFR rating, the instrument rating with
+    /// an aeroplane instrument endorsement, the multi-engine one in a
+    /// multi-engine aeroplane, or the multi-crew or air transport pilot
+    /// licence with the aeroplane category rating); and "Under the IFR" for
+    /// each category with an instrument endorsement of Part 1 of table
+    /// 61.890. The VFR privileges' parts are "As pilot in command or
+    /// co-pilot" ("As co-pilot" where the only aeroplane licence is the
+    /// multi-crew pilot licence, reg 61.635) and "Taking off and landing with
+    /// a passenger" (reg 61.395); each "Under the IFR" part is an operation
+    /// with requirements of its own. Each part rests only on requirements
+    /// that apply to what is held, and one whose own requirement does not
+    /// apply is left out (au-casa#129). Each privilege's id is its flight
+    /// rules', `|` and its aircraft term's id (`by-day-under-the-vfr|single-engine-aeroplane`,
+    /// `under-the-ifr|aeroplane`).
+    fn privileges_for(&self, held: &BTreeSet<TermId>) -> Vec<Privilege> {
+        privileges::privileges_for(held)
     }
 
     /// Each of [`requirements`](LicensingAuthority::requirements)' results
