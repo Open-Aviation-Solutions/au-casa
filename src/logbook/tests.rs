@@ -20,10 +20,10 @@ use crate::Casa;
 use aircraft_type_descriptions::{AircraftDescription, AirframeKind, EngineType};
 use icao_shared_kernel::{Capacity, FlightRules, LocationIndicator};
 use logbook_shared_kernel::{
-    AircraftCharacteristic, Answer, Approach, ApproachType, Assessment, AssessmentId, AuthorityId,
-    AuthoritySpecificInformation, Choice, DateRange, Entry, EntryId, EntryParts,
-    LicensingAuthority, Logbook, MigrationRefused, ProblemAt, ProblemKind, Question, Record,
-    Subject,
+    entry_field_applies, AircraftCharacteristic, Answer, Approach, ApproachType, Assessment,
+    AssessmentId, AuthorityId, AuthoritySpecificInformation, Choice, DateRange, Entry, EntryField,
+    EntryId, EntryParts, LicensingAuthority, Logbook, MigrationRefused, ProblemAt, ProblemKind,
+    Question, Record, Subject, TermId,
 };
 use rstest::rstest;
 use serde_json::{json, Value};
@@ -1608,4 +1608,61 @@ fn an_assessment_at_version_1_is_too_old_as_none_is_kept() {
         ),
         Err(MigrationRefused::TooOld(_))
     ));
+}
+
+/// Whether CASA asks for `field` of `parts` when the pilot holds `held`.
+fn casa_asks(field: EntryField, parts: EntryParts, held: &[&str]) -> bool {
+    let held: BTreeSet<TermId> = held.iter().map(|id| TermId::new(*id)).collect();
+    entry_field_applies(
+        field,
+        &test_support::entry(parts),
+        [(&Casa::new() as &dyn LicensingAuthority, &held)],
+    )
+}
+
+/// Instructor time is asked of a holder of a flight instructor rating for a
+/// flight (reg 61.345(3)(g)) and for a session (reg 61.345(4)(d)), and of a
+/// holder of a simulator instructor rating for a session only.
+#[rstest]
+#[case::flight_instructor_on_a_flight("flight-instructor-rating", true, true)]
+#[case::flight_instructor_in_a_session("flight-instructor-rating", false, true)]
+#[case::simulator_instructor_on_a_flight("simulator-instructor-rating", true, false)]
+#[case::simulator_instructor_in_a_session("simulator-instructor-rating", false, true)]
+#[case::flight_examiner_on_a_flight("flight-examiner-rating", true, false)]
+#[case::no_instructor_rating_on_a_flight("instrument-rating", true, false)]
+#[case::no_instructor_rating_in_a_session("instrument-rating", false, false)]
+fn instructor_time_is_asked_of_the_holder_of_an_instructor_rating(
+    #[case] held: &str,
+    #[case] flight: bool,
+    #[case] asked: bool,
+) {
+    let on = date!(2026 - 11 - 06);
+    let parts = if flight {
+        test_support::aeroplane("e1", on)
+    } else {
+        test_support::simulated("e1", on, "C172")
+    };
+    assert_eq!(casa_asks(EntryField::Instructor, parts, &[held]), asked);
+}
+
+/// Examiner time is asked of a holder of a flight examiner rating for a
+/// flight (reg 61.345(3)(h)), and of no one for a session, for which reg
+/// 61.345(4) asks none.
+#[rstest]
+#[case::examiner_on_a_flight("flight-examiner-rating", true, true)]
+#[case::examiner_in_a_session("flight-examiner-rating", false, false)]
+#[case::flight_instructor_on_a_flight("flight-instructor-rating", true, false)]
+#[case::no_examiner_rating_on_a_flight("instrument-rating", true, false)]
+fn examiner_time_is_asked_of_the_holder_of_a_flight_examiner_rating(
+    #[case] held: &str,
+    #[case] flight: bool,
+    #[case] asked: bool,
+) {
+    let on = date!(2026 - 11 - 06);
+    let parts = if flight {
+        test_support::aeroplane("e1", on)
+    } else {
+        test_support::simulated("e1", on, "C172")
+    };
+    assert_eq!(casa_asks(EntryField::Examiner, parts, &[held]), asked);
 }

@@ -84,8 +84,9 @@ answers one such question:
   stable id; see "Term ids" below), the ratings and endorsements it issues
   (`ratings_and_endorsements`, in `logbook::ratings_and_endorsements`: the
   class ratings, the design feature endorsements, the instrument rating and
-  its instrument endorsements (table 61.890), and the private instrument and
-  night VFR ratings; every term `classify` requires
+  its instrument endorsements (table 61.890), the private instrument
+  and night VFR ratings, and the flight instructor, simulator instructor and
+  flight examiner ratings; every term `classify` requires
   is one of them, under the same id. The list is not yet every rating and
   endorsement CASA issues, as the kernel's contract asks: the other
   operational ratings and endorsements, and the type ratings (#101), are
@@ -100,7 +101,13 @@ answers one such question:
   pilot licence title of each category with class ratings, reg 61.020(1),
   when none of that category's class ratings is held, reg 61.375(3), as a
   type rating may serve instead and is not listed yet, #101; not the
-  multi-crew pilot licence, whose holders hold a type rating), which requirements it checks, each with a
+  multi-crew pilot licence, whose holders hold a type rating), which entry fields it asks
+  (`entry_fields`, au-casa#128: instructor time of a holder of a flight
+  instructor rating, or on a session of a holder of a simulator instructor
+  rating, regs 61.345(3)(g) and (4)(d); examiner time of a holder of a flight
+  examiner rating on a flight, reg 61.345(3)(h), as reg 61.345(4) asks none
+  for a session; as conditions on the ratings held that the kernel's
+  `entry_field_applies` evaluates), which requirements it checks, each with a
   stable id, a name in its regulation's words, a description of what
   meets it, the noun its events are counted in, the set its
   regulation sets it in (a key, a name and a description, equal on every
@@ -334,7 +341,7 @@ to the trait.
   groups a flight's entries, asserts the same result for both orders.
 
 `icao-shared-kernel`, logbook-shared-kernel and aircraft-type-descriptions
-are taken by a caret range (`^0.7`, `^0.13.0` and `^0.1.0`), not pinned exactly
+are taken by a caret range (`^0.7`, `^0.14.0` and `^0.1.0`), not pinned exactly
 (au-casa#24): sibling country crates (nz-caa and the like) depend on them
 too, and a consumer such as a logbook imports several at once. Exact pins on
 different patches cannot be resolved together; with caret ranges Cargo builds
@@ -385,9 +392,11 @@ holds the first two to the stored names):
   `counts_as` and the totals keeps the class's id and name. A design
   feature endorsement has its design feature's id. A test holds that no
   listed id is a class's or a category's. An operational rating's id, and an
-  instrument endorsement's (table 61.890, au-casa#106), is its Part 61 name
+  instrument endorsement's (table 61.890, au-casa#106), and the pilot
+  instructor ratings' and the flight examiner rating's (au-casa#128), is its Part 61 name
   in lower case joined by `-` (`instrument-rating`, `private-instrument-rating`,
-  `night-vfr-rating`, `single-engine-aeroplane-instrument-endorsement`,
+  `night-vfr-rating`, `flight-instructor-rating`,
+  `single-engine-aeroplane-instrument-endorsement`,
   `iap-2d-instrument-endorsement`). A test lists them all.
 - A title of licence's (`licence_titles`, in `logbook::licence_titles`) is
   its licence's name and its category rating's, joined by `-`, which is how

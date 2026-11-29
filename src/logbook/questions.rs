@@ -133,6 +133,7 @@ fn for_entry() -> Questions {
         },
     ];
     Questions::new(EntryInformation::VERSION, questions)
+        .expect("no question holds a Condition::Holds")
 }
 
 /// When the guidance operations of regs 61.870(6) and (7) apply: to an
@@ -244,6 +245,7 @@ fn for_assessment() -> Questions {
         },
     ];
     Questions::new(AssessmentInformation::VERSION, questions)
+        .expect("no question holds a Condition::Holds")
 }
 
 fn route(route: SupervisionRoute, label: &str, regulation: &'static str) -> Choice {

@@ -48,10 +48,10 @@ use std::collections::BTreeSet;
 use icao_shared_kernel::MinimumAges;
 use logbook_shared_kernel::{
     AircraftCharacteristic, AircraftDescription, Assessment, AuthorityId,
-    AuthoritySpecificInformation, AuthorityTotal, Classification, CurrencyResult, DateRange, Entry,
-    LicenceProblem, LicenceTitleId, LicenceTitleTerm, LicensingAuthority, Logbook,
-    MigrationRefused, Problem, ProblemAt, ProblemKind, Questions, Record, Requirement,
-    RequirementId, Subject, Term, TermId,
+    AuthoritySpecificInformation, AuthorityTotal, Classification, Condition, CurrencyResult,
+    DateRange, Entry, EntryField, LicenceProblem, LicenceTitleId, LicenceTitleTerm,
+    LicensingAuthority, Logbook, MigrationRefused, Problem, ProblemAt, ProblemKind, Questions,
+    Record, Requirement, RequirementId, Subject, Term, TermId,
 };
 use time::Date;
 
@@ -213,7 +213,9 @@ impl LicensingAuthority for Casa {
     /// design feature endorsements, one for each design feature of reg
     /// 61.755, the instrument rating (reg 61.855) and its instrument
     /// endorsements (table 61.890), the private instrument rating (reg
-    /// 61.910) and the night VFR rating (reg 61.955), in that order. Each is
+    /// 61.910) and the night VFR rating (reg 61.955), and the flight instructor, simulator
+    /// instructor and flight examiner ratings (Subparts 61.T and 61.U), in
+    /// that order. Each is
     /// in Part 61's words, with a stable id.
     ///
     /// Not yet every one CASA issues, as the kernel asks: the other
@@ -318,6 +320,40 @@ impl LicensingAuthority for Casa {
             Record::Entry(_) => questions::ENTRY.clone(),
             Record::Assessment { .. } => questions::ASSESSMENT.clone(),
         }
+    }
+
+    /// Instructor time and examiner time are asked only of the holders of the
+    /// ratings they are the privileges of (reg 61.345), on the entry's date:
+    ///
+    /// - instructor time of a holder of a flight instructor rating, for a
+    ///   flight (reg 61.345(3)(g)), and for a session of a holder of a flight
+    ///   instructor rating or a simulator instructor rating (reg 61.345(4)(d));
+    /// - examiner time of a holder of a flight examiner rating, for a flight
+    ///   (reg 61.345(3)(h)); reg 61.345(4) asks no examiner time for a
+    ///   session.
+    ///
+    /// CASA gives no condition for any other field, so it asks the rest.
+    fn entry_fields(&self) -> Vec<(EntryField, Condition)> {
+        let holds = |id| Condition::Holds(TermId::new(id));
+        vec![
+            (
+                EntryField::Instructor,
+                Condition::Any(vec![
+                    holds(ratings_and_endorsements::FLIGHT_INSTRUCTOR_RATING),
+                    Condition::All(vec![
+                        holds(ratings_and_endorsements::SIMULATOR_INSTRUCTOR_RATING),
+                        Condition::Session,
+                    ]),
+                ]),
+            ),
+            (
+                EntryField::Examiner,
+                Condition::All(vec![
+                    holds(ratings_and_endorsements::FLIGHT_EXAMINER_RATING),
+                    Condition::Flight,
+                ]),
+            ),
+        ]
     }
 
     /// An entry's information of version 1 is rewritten as version 2
