@@ -286,7 +286,9 @@ to the trait.
   class rating, except that the single-engine aeroplane one ("Flight review
   for single-engine aeroplanes", id kept) applies to the holder of either
   aeroplane class rating and is current through the later of the single-engine
-  and multi-engine reviews (regs 61.375(4), 61.745; au-casa#133). Left out:
+  and multi-engine reviews (regs 61.375(4), 61.745; au-casa#133). The
+  decision counts the multi-engine review when that rating is held; au-casa
+  counts it whenever found, since `currency` is not told the holdings. Left out:
   aircraft in the single-engine class that need a flight review of their own
   (reg 61.747), and type-rated aircraft whose review counts for the class
   (regs 61.745(3)(d), 61.061). A test holds each to what it applies to, and

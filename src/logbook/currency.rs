@@ -311,18 +311,17 @@ impl CasaRequirement {
                                      past 6 months"
                 .to_owned(),
             Self::FlightReview(AircraftClassRating::SingleEngineAeroplane) => {
-                "Regs 61.375(4) and 61.745: a flight review for the single-engine aeroplane class \
-                 rating or for the multi-engine aeroplane class rating, either of which is an \
-                 appropriate class rating for a single-engine aeroplane, successfully completed \
-                 in an aeroplane of the class or an approved flight simulator, or what reg \
-                 61.745(3) counts as one; valid to the end of the 24th month after the month it \
-                 is completed"
+                "A flight review for the single-engine aeroplane class rating, or for the \
+                 multi-engine aeroplane class rating, which reg 61.375(4) makes an appropriate \
+                 class rating for a single-engine aeroplane, each successfully completed in an \
+                 aeroplane of its own class, or what reg 61.745(3) counts as one; valid to the \
+                 end of the 24th month after the month it is completed"
                     .to_owned()
             }
             Self::FlightReview(class_rating) => format!(
-                "A flight review for the rating, successfully completed in {} or an approved \
-                 flight simulator, or what reg 61.745(3) counts as one; valid to the end of the \
-                 24th month after the month it is completed",
+                "A flight review for the rating, successfully completed in {}, or what reg \
+                 61.745(3) counts as one; valid to the end of the 24th month after the month it \
+                 is completed",
                 with_article(class_name(class_rating))
             ),
             Self::InstrumentProficiencyCheck(check_for) => {
@@ -838,7 +837,7 @@ mod tests {
 
     use super::*;
     use crate::logbook::test_support::{
-        aeroplane, approach, assessed, day, entry, informed, night, simulated,
+        aeroplane, approach, assessed, day, entry, flown, informed, night, simulated,
     };
     use crate::logbook::{AssessmentInformation, CheckOutcome, CheckType, EntryInformation};
 
@@ -1327,6 +1326,49 @@ mod tests {
                 "61.900(2)",
             ]
         );
+    }
+
+    /// A lapsed single-engine review and a valid multi-engine one: the
+    /// requirement for single-engine aeroplanes is current (reg 61.375(4)).
+    #[test]
+    fn a_multi_engine_review_makes_single_engine_aeroplanes_current() {
+        let logbook = Logbook {
+            entries: vec![
+                entry(aeroplane("s", date!(2021 - 01 - 10))),
+                entry(flown("m", ON, "PA44")),
+            ],
+            assessments: vec![
+                assessed(
+                    "lapsed",
+                    date!(2021 - 01 - 10),
+                    "s",
+                    AssessmentInformation {
+                        check_type: Some(CheckType::FlightReview),
+                        outcome: Some(CheckOutcome::Passed),
+                        check_purposes: Vec::new(),
+                    },
+                ),
+                assessed(
+                    "valid",
+                    ON,
+                    "m",
+                    AssessmentInformation {
+                        check_type: Some(CheckType::FlightReview),
+                        outcome: Some(CheckOutcome::Passed),
+                        check_purposes: Vec::new(),
+                    },
+                ),
+            ],
+        };
+        let results = currency(&Casa::new(), REFERENCE, &logbook);
+        let current = |id: &str| {
+            results
+                .iter()
+                .find(|(requirement, _)| requirement.as_str() == id)
+                .map(|(_, result)| result.is_current())
+        };
+        assert_eq!(current("61.745|single-engine-aeroplane"), Some(true));
+        assert_eq!(current("61.745|multi-engine-aeroplane"), Some(true));
     }
 
     /// Each requirement of regs 61.395(1), (2) and 61.965(a) is answered by
