@@ -358,8 +358,13 @@ impl LicensingAuthority for Casa {
 
     /// An entry's information of version 1 is rewritten as version 2
     /// (every answer kept, as version 2 only adds `cross_country_flight`), and refused as not
-    /// readable when it does not read as version 1. Information of the
-    /// current version, 2, of an entry or of an assessment, gives `Ok(None)`
+    /// readable when it does not read as version 1. An assessment's of
+    /// version 2 is rewritten as version 3, a flight review's outcome moved
+    /// to the class rating of its entry's aircraft
+    /// (`assessment_information::migrate_from_version_2`), and refused as not
+    /// readable when it does not read as version 2, or is a flight review
+    /// with an outcome whose aircraft is in no class. Information of the
+    /// current version (2 of an entry, 3 of an assessment) gives `Ok(None)`
     /// on its version alone, without its answers read: that is not a check of
     /// them, which is `problems_for`'s. No older version of an assessment is
     /// kept, so one is refused as too old. A version newer than the current
@@ -385,6 +390,11 @@ impl LicensingAuthority for Casa {
                 "the information is of version {version}, newer than version {current}, which these rules write"
             ))),
             (Some(version), Record::Assessment { .. }) if version == current => Ok(None),
+            (Some(2), Record::Assessment { entry, .. }) => {
+                assessment_information::migrate_from_version_2(information, entry)
+                    .map(Some)
+                    .map_err(|error| MigrationRefused::Unreadable(error.to_string()))
+            }
             (Some(version), Record::Assessment { .. }) => Err(too_old(version)),
             (Some(version), Record::Entry(_)) if version == current => Ok(None),
             (Some(0), Record::Entry(_)) => Err(too_old(0)),

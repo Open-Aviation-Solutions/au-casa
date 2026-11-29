@@ -11,7 +11,7 @@ use crate::logbook::assessment_information::AssessmentInformationError;
 use crate::logbook::entry_information::migrate_from_version_1;
 use crate::logbook::entry_information::EntryMigrationError;
 use crate::logbook::entry_information::InformationError;
-use crate::logbook::test_support;
+use crate::logbook::{questions, test_support};
 use crate::logbook::{
     AssessedPurpose, AssessmentInformation, CheckOutcome, CheckPurpose, CheckType,
     EntryInformation, SupervisionRoute,
@@ -741,7 +741,7 @@ fn a_flight_tests_purposes_are_asked_in_part_61s_words_and_only_failing_is_adver
 }
 
 #[test]
-fn an_assessment_is_asked_its_check_and_its_outcome_or_a_flight_tests_purposes() {
+fn an_assessment_is_asked_its_check_and_its_outcome_or_its_purposes() {
     let assessment = an_assessment();
     let entry = an_entry();
     let record = Record::Assessment {
@@ -751,10 +751,21 @@ fn an_assessment_is_asked_its_check_and_its_outcome_or_a_flight_tests_purposes()
     let questions = Casa::new().questions_for(record);
     assert_eq!(questions.version(), AssessmentInformation::VERSION);
     let (asked, applicable) = asked_and_applicable(record, json!({"check_type": "flight_review"}));
-    assert_eq!(asked, ["check_type", "outcome", "check_purposes"]);
-    assert_eq!(applicable, ["check_type", "outcome"]);
+    assert_eq!(
+        asked,
+        [
+            "check_type",
+            "outcome",
+            "check_purposes",
+            "flight_review_ratings"
+        ]
+    );
+    assert_eq!(applicable, ["check_type", "flight_review_ratings"]);
     let (_, applicable) = asked_and_applicable(record, json!({"check_type": "flight_test"}));
     assert_eq!(applicable, ["check_type", "check_purposes"]);
+    let (_, applicable) =
+        asked_and_applicable(record, json!({"check_type": "operator_proficiency_check"}));
+    assert_eq!(applicable, ["check_type", "outcome"]);
     let required = |answers| -> Vec<_> {
         questions
             .required_unanswered_for(record, Some(&AuthoritySpecificInformation::new(answers)))
@@ -765,6 +776,10 @@ fn an_assessment_is_asked_its_check_and_its_outcome_or_a_flight_tests_purposes()
     assert_eq!(required(json!({})), ["check_type"]);
     assert_eq!(
         required(json!({"check_type": "flight_review"})),
+        ["flight_review_ratings"]
+    );
+    assert_eq!(
+        required(json!({"check_type": "instrument_proficiency_check"})),
         ["outcome"]
     );
     assert_eq!(
@@ -841,6 +856,49 @@ fn the_purposes_question_accepts_what_the_format_reads() {
     assert!(question.answer.accepts(&Value::Array(all.clone())));
     all.reverse();
     assert!(!question.answer.accepts(&Value::Array(all)));
+}
+
+/// What the questions accept as a flight review's ratings is what the format
+/// reads: the class ratings and the night VFR rating, each alone and all
+/// together, and no other purpose.
+#[test]
+fn the_flight_review_ratings_question_accepts_what_the_format_reads() {
+    let assessment = an_assessment();
+    let entry = an_entry();
+    let questions = Casa::new().questions_for(Record::Assessment {
+        assessment: &assessment,
+        entry: &entry,
+    });
+    let question = questions
+        .iter()
+        .find(|question| question.key == "flight_review_ratings")
+        .unwrap();
+    let stored = |purposes: &[CheckPurpose]| {
+        let information = AssessmentInformation {
+            flight_review_ratings: purposes
+                .iter()
+                .map(|&purpose| AssessedPurpose {
+                    purpose,
+                    outcome: CheckOutcome::Passed,
+                })
+                .collect(),
+            ..AssessmentInformation::default()
+        };
+        information.to_information().into_value()
+    };
+    for purpose in CheckPurpose::ALL {
+        let stored = stored(&[purpose]);
+        let reviewed = CheckPurpose::REVIEWED.contains(&purpose);
+        assert_eq!(
+            question.answer.accepts(&stored["flight_review_ratings"]),
+            reviewed,
+            "{purpose:?}"
+        );
+        assert_eq!(read_assessment(stored).is_ok(), reviewed, "{purpose:?}");
+    }
+    let all = stored(&CheckPurpose::REVIEWED);
+    assert!(question.answer.accepts(&all["flight_review_ratings"]));
+    assert!(read_assessment(all).is_ok());
 }
 
 /// Reg 61.095(3)(b): "the person is not receiving flight training".
@@ -1169,7 +1227,7 @@ fn information_on_an_assessment_that_cannot_be_read_is_refused_before_it_is_save
         )
     };
     assert!(problems(json!({"outcome": "passed"})).is_empty());
-    assert!(problems(json!({"_version": 2, "outcome": "passed"})).is_empty());
+    assert!(problems(json!({"_version": 3, "outcome": "passed"})).is_empty());
     // Information on an entry is not information on an assessment.
     let refused = problems(json!({"approved_fstd": true}));
     assert_eq!(refused.len(), 1);
@@ -1253,12 +1311,12 @@ fn stored_information_on_an_assessment_must_carry_its_version() {
         Err(AssessmentInformationError::UnsupportedVersion)
     );
     assert_eq!(
-        stored(json!({"_version": 2, "outcome": "passed"}))
+        stored(json!({"_version": 3, "outcome": "passed"}))
             .unwrap()
             .outcome,
         Some(CheckOutcome::Passed)
     );
-    assert_eq!(AssessmentInformation::VERSION, 2);
+    assert_eq!(AssessmentInformation::VERSION, 3);
 }
 
 /// Regs 61.745(3) and (3A).
@@ -1541,7 +1599,7 @@ fn an_entry_at_version_2_is_current_without_its_answers_read() {
 }
 
 #[test]
-fn an_assessment_at_version_2_is_current() {
+fn an_assessment_at_version_3_is_current() {
     let assessment = an_assessment();
     let entry = an_entry();
     assert_eq!(
@@ -1550,14 +1608,117 @@ fn an_assessment_at_version_2_is_current() {
                 assessment: &assessment,
                 entry: &entry
             },
-            json!({"_version": 2})
+            json!({"_version": 3})
         ),
         Ok(None)
     );
 }
 
+/// An assessment of version 2 in entry `e1`, a flight in `aircraft_type`,
+/// migrated.
+fn assessment_migrated_in(
+    aircraft_type: &str,
+    stored: Value,
+) -> Result<Option<Value>, MigrationRefused> {
+    let assessment = an_assessment();
+    let entry = test_support::entry(test_support::flown(
+        "e1",
+        date!(2026 - 11 - 06),
+        aircraft_type,
+    ));
+    migrated_as(
+        Record::Assessment {
+            assessment: &assessment,
+            entry: &entry,
+        },
+        stored,
+    )
+}
+
+/// A flight review of version 2 is taken as one for the class rating of its
+/// entry's aircraft only, not the night VFR rating, with its outcome; the
+/// migrated information reads, asks nothing more, and is current.
 #[rstest]
-#[case::newer(json!({"_version": 3}), "newer")]
+#[case::single_engine("C172", "passed", "single_engine_aeroplane_class_rating")]
+#[case::multi_engine("PA44", "failed", "multi_engine_aeroplane_class_rating")]
+#[case::single_engine_helicopter("R44", "passed", "single_engine_helicopter_class_rating")]
+fn a_flight_review_at_version_2_is_for_its_aircrafts_class_rating(
+    #[case] aircraft_type: &str,
+    #[case] outcome: &str,
+    #[case] class_rating: &str,
+) {
+    let stored = json!({"_version": 2, "check_type": "flight_review", "outcome": outcome});
+    let migrated = assessment_migrated_in(aircraft_type, stored)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        migrated,
+        json!({
+            "_version": 3,
+            "check_type": "flight_review",
+            "flight_review_ratings": [
+                {"kind": "class_rating", "value": class_rating, "answer": outcome}
+            ],
+        })
+    );
+    let assessment = an_assessment();
+    let entry = test_support::entry(test_support::flown(
+        "e1",
+        date!(2026 - 11 - 06),
+        aircraft_type,
+    ));
+    let record = Record::Assessment {
+        assessment: &assessment,
+        entry: &entry,
+    };
+    let migrated = AuthoritySpecificInformation::new(migrated);
+    assert!(Casa::new().problems_for(record, &migrated).is_empty());
+    assert!(questions::ASSESSMENT
+        .required_unanswered_for(record, Some(&migrated))
+        .is_empty());
+    assert_eq!(Casa::new().migrate_information(record, &migrated), Ok(None));
+}
+
+/// What a migration of version 2 keeps as it was: a flight review with no
+/// outcome, which is left for the pilot to say what it was for, and every
+/// other check, with its answers.
+#[rstest]
+#[case::review_without_outcome(json!({"check_type": "flight_review"}))]
+#[case::proficiency_check(json!({"check_type": "instrument_proficiency_check", "outcome": "failed"}))]
+#[case::flight_test(json!({"check_type": "flight_test", "check_purposes": [
+    {"kind": "operational_rating", "value": "night_vfr_rating", "answer": "passed"}
+]}))]
+#[case::unanswered(json!({}))]
+fn what_a_migration_of_version_2_keeps(#[case] answers: Value) {
+    let mut stored = answers.clone();
+    stored["_version"] = 2.into();
+    let mut expected = answers;
+    expected["_version"] = 3.into();
+    assert_eq!(assessment_migrated_in("C172", stored), Ok(Some(expected)));
+}
+
+/// A flight review of version 2 whose aircraft is in no class, a
+/// multi-engine helicopter's, can't be taken as for a class rating, and
+/// version 2 had no ratings to answer, nor any other key.
+#[rstest]
+#[case::no_class("EC35", json!({"_version": 2, "check_type": "flight_review", "outcome": "passed"}), "in no aircraft class")]
+#[case::ratings_in_version_2("C172", json!({"_version": 2, "check_type": "flight_review", "flight_review_ratings": [
+    {"kind": "operational_rating", "value": "night_vfr_rating", "answer": "passed"}
+]}), "has no key")]
+#[case::does_not_read("C172", json!({"_version": 2, "outcome": "yes"}), "no answer of its kind")]
+fn a_version_2_assessment_that_cannot_be_rewritten_is_unreadable(
+    #[case] aircraft_type: &str,
+    #[case] stored: Value,
+    #[case] why: &str,
+) {
+    match assessment_migrated_in(aircraft_type, stored) {
+        Err(MigrationRefused::Unreadable(message)) => assert!(message.contains(why), "{message}"),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[rstest]
+#[case::newer(json!({"_version": 4}), "newer")]
 #[case::no_version(json!({"approved_fstd": true}), "unreadable")]
 #[case::not_an_object(json!([]), "unreadable")]
 #[case::version_0(json!({"_version": 0}), "too_old")]

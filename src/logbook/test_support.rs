@@ -180,6 +180,20 @@ pub(crate) fn flight_test(purposes: &[(CheckPurpose, CheckOutcome)]) -> Assessme
             .iter()
             .map(|&(purpose, outcome)| AssessedPurpose { purpose, outcome })
             .collect(),
+        flight_review_ratings: Vec::new(),
+    }
+}
+
+/// CASA's information on a flight review for these ratings, each with its
+/// outcome, and none of its own.
+pub(crate) fn flight_review(ratings: &[(CheckPurpose, CheckOutcome)]) -> AssessmentInformation {
+    AssessmentInformation {
+        check_type: Some(CheckType::FlightReview),
+        flight_review_ratings: ratings
+            .iter()
+            .map(|&(purpose, outcome)| AssessedPurpose { purpose, outcome })
+            .collect(),
+        ..AssessmentInformation::default()
     }
 }
 

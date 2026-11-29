@@ -269,6 +269,7 @@ pub(super) fn passed(id: &str, on: Date, entry: &str, basis: Basis) -> Assessmen
             }),
             outcome: Some(CheckOutcome::Passed),
             check_purposes: Vec::new(),
+            flight_review_ratings: Vec::new(),
         },
     };
     assessed(id, on, entry, information)
