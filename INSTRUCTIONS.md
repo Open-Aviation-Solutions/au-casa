@@ -285,11 +285,14 @@ to the trait.
   (b)(ii)); without one it is left out, as reg 61.965 is without the night
   VFR rating, and reg 61.395(1) is unchanged. Reg 61.970(1) applies as reg
   61.965 does, for the night VFR rating with a title with the aeroplane
-  category rating, and reg 61.970(2) for the night VFR rating with the
-  multi-engine aeroplane class rating (the owner, on au-casa#131). Neither
-  reg 61.965 nor reg 61.970 applies to the holder of the multi-crew or air
-  transport pilot licence with the aeroplane category rating, who flies at
-  night on the licence (reg 61.375(8)(b)(ii); the owner, on au-casa#129). Reg
+  category rating, and reg 61.970(2) for such a holder with the multi-engine
+  aeroplane class rating as well (the owner, on au-casa#131 and #129).
+  Neither reg 61.965 nor reg 61.970 applies to a pilot who flies at night on
+  the licence (the owner, on au-casa#129): the holder of the air transport
+  pilot licence with the aeroplane category rating (reg 61.375(8)(b)(ii)), or
+  of the multi-crew pilot licence with it as the only aeroplane licence, in a
+  multi-crew operation (reg 61.375(8)(a)(ii)); a multi-crew pilot licence
+  holder with a private or commercial aeroplane licence keeps them. Reg
   61.970 counts a session in any approved flight simulation training device
   as "an approved flight simulator", since a session does not record the
   device's kind, as reg 61.395(2) does; and reads (2)'s "multi-engine
@@ -419,23 +422,26 @@ fly (the single-engine class with either aeroplane class rating, reg
 class rating, until type ratings are listed (#101); and "Under the IFR" for
 each category with a Part 1 instrument endorsement. A card's `aircraft` is the
 class or category flown, not the rating held. At night is through the first
-route whose own night requirement applies: the multi-crew or air transport
-pilot licence (reg 61.375(8)), on nothing more, whatever rating is held too;
-else the night VFR rating (regs 61.965, 61.970); else the instrument rating
-with an aeroplane endorsement (the multi-engine one for a multi-engine
-aeroplane; reg 61.880), with no card where none does; with both ratings the night VFR rating's rules alone, which errs
-cautiously. The VFR parts are "As pilot in command or co-pilot" ("As co-pilot"
-where the only aeroplane licence is the multi-crew pilot licence, reg 61.635)
-and "Taking off and landing with a passenger" (reg 61.395); the IFR parts are
-the operations with requirements of their own, each also resting on regs
-61.870(2), 61.870(3) and 61.880(1) for the category. A part rests only on
-requirements `requirements_for` gives, and a part whose own requirement does
-not apply is left out, so a part never rests on nothing. No card for the
-design feature endorsements (no requirement), the private instrument rating
-(#113), or VFR flight in other categories. A test holds the kernel's
-guarantees (point 6 of logbook-shared-kernel#66) for every combination of what
-is held that the tests use; add a new combination to it with a new
-requirement. A privilege's id
+route whose own night requirement applies: the licence, for a pilot who flies
+at night on it (the air transport pilot licence, reg 61.375(8)(b)(ii), or the
+multi-crew pilot licence as the only aeroplane licence, (8)(a)(ii)), on
+nothing more, whatever rating is held too; else the night VFR rating (regs
+61.965, 61.970, with an aeroplane licence); else the instrument rating with an
+aeroplane endorsement (the multi-engine one for a multi-engine aeroplane; reg
+61.880); else the multi-crew pilot licence held with another aeroplane
+licence; with no card where none does; with both ratings the night VFR
+rating's rules alone, which errs cautiously. The VFR parts are "As pilot in
+command or co-pilot" ("As co-pilot" where the only aeroplane licence is the
+multi-crew pilot licence, reg 61.635) and "Taking off and landing with a
+passenger" (reg 61.395); the IFR parts are the operations with requirements of
+their own, each also resting on regs 61.870(2), 61.870(3) and 61.880(1) for
+the category. A part rests only on requirements `requirements_for` gives, and
+a part whose own requirement does not apply is left out, so a part never rests
+on nothing. No card for the design feature endorsements (no requirement), the
+private instrument rating (#113), or VFR flight in other categories. A test
+holds the kernel's guarantees (point 6 of logbook-shared-kernel#66) for every
+combination of what is held that the tests use; add a new combination to it
+with a new requirement. A privilege's id
 (`at-night-under-the-vfr|multi-engine-aeroplane`) may be kept by a host, so
 changing one is breaking. A privilege's id is fixed and is not derived from
 its name, so the name can be reworded without changing it.

@@ -35,7 +35,8 @@ use std::collections::BTreeSet;
 use time::Date;
 
 use crate::aircraft::{AircraftCategory, AircraftClassRating};
-use crate::logbook::licence_titles::holds_pilot_licence_in;
+use crate::licence::FlightCrewLicence;
+use crate::logbook::licence_titles::{holds_pilot_licence_in, pilot_licences_in};
 use crate::logbook::ratings_and_endorsements::{
     class_rating_id, InstrumentEndorsement, NIGHT_VFR_RATING,
 };
@@ -543,10 +544,9 @@ impl CasaRequirement {
     ///   alone does not authorise it;
     /// - reg 61.965(a), to the holder of a night VFR rating, in an aircraft
     ///   of a particular category, here an aeroplane, so of the night VFR
-    ///   rating and a title with the aeroplane category rating, but not to the
-    ///   holder of the multi-crew or air transport pilot licence with the
-    ///   aeroplane category rating, who flies at night on the licence (reg
-    ///   61.375(8)(b)(ii); the owner, on au-casa#129), nor do reg 61.970's;
+    ///   rating and a title with the aeroplane category rating, but not to a
+    ///   pilot who flies at night on the licence ([`at_night_on_the_licence`]),
+    ///   nor do reg 61.970's;
     /// - regs 61.860(2) and (3), 61.870(2), (6) and (7) and 61.875, to the
     ///   holder of an instrument rating with an aircraft category or class
     ///   instrument endorsement (Part 1 of table 61.890), since without one
@@ -566,9 +566,9 @@ impl CasaRequirement {
     ///   multi-engine aeroplane class rating (reg 61.375(4));
     /// - reg 61.970(1), to the holder of a night VFR rating, for an aircraft
     ///   of the category, so of the night VFR rating and a title with its
-    ///   category rating, as reg 61.965(a); reg 61.970(2), to the holder of
-    ///   the night VFR rating and the multi-engine aeroplane class rating (the
-    ///   owner, on au-casa#131).
+    ///   category rating, as reg 61.965(a); reg 61.970(2), to such a holder
+    ///   who also holds the multi-engine aeroplane class rating (the owner, on
+    ///   au-casa#131 and au-casa#129).
     pub(super) fn applies_to(self, held: &BTreeSet<TermId>) -> bool {
         use InstrumentEndorsement as E;
         let holds = |id: &str| held.contains(&TermId::new(id));
@@ -598,19 +598,15 @@ impl CasaRequirement {
                 || holds("multi-crew-aeroplane")
                 || holds("air-transport-aeroplane")
         };
-        // Reg 61.375(8)(b)(ii): the multi-crew or air transport pilot
-        // licence holder flies an aeroplane at night on the licence, not on
-        // the night VFR rating, so its rules do not apply to them (the
-        // owner, on au-casa#129).
-        let night_vfr_rating = || {
-            holds(NIGHT_VFR_RATING)
-                && !holds("multi-crew-aeroplane")
-                && !holds("air-transport-aeroplane")
-        };
+        // The night VFR rating's rules, regs 61.965 and 61.970, apply in an
+        // aeroplane, so with an aeroplane licence, and not to a pilot who
+        // flies at night on the licence (the owner, on au-casa#129).
+        let night_vfr_rating =
+            || holds(NIGHT_VFR_RATING) && aeroplane_licence() && !at_night_on_the_licence(held);
         match self {
             Self::PassengerDay(_) => aeroplane_licence(),
             Self::PassengerNight(_) => aeroplane_licence() && authorised_at_night(),
-            Self::NightVfr(_) => night_vfr_rating() && aeroplane_licence(),
+            Self::NightVfr(_) => night_vfr_rating(),
             Self::InstrumentApproaches
             | Self::AzimuthGuidance
             | Self::CourseDeviationIndicator
@@ -638,15 +634,26 @@ impl CasaRequirement {
                     || holds(class_rating_id(AircraftClassRating::MultiEngineAeroplane))
             }
             Self::FlightReview(class) => holds(class_rating_id(class)),
-            Self::NightVfrFlightReview(NightVfrFlightReviewFor::Aeroplanes) => {
-                night_vfr_rating() && aeroplane_licence()
-            }
+            Self::NightVfrFlightReview(NightVfrFlightReviewFor::Aeroplanes) => night_vfr_rating(),
             Self::NightVfrFlightReview(NightVfrFlightReviewFor::MultiEngineAeroplanes) => {
                 night_vfr_rating()
                     && holds(class_rating_id(AircraftClassRating::MultiEngineAeroplane))
             }
         }
     }
+}
+
+/// Whether the pilot flies an aeroplane at night on the licence, and not on
+/// the night VFR rating, as the owner decided on au-casa#129: always with the
+/// air transport pilot licence with the aeroplane category rating (reg
+/// 61.375(8)(b)(ii)), and with the multi-crew pilot licence with it only
+/// where that is the only aeroplane licence held, flown in a multi-crew
+/// operation (reg 61.375(8)(a)(ii)). A multi-crew pilot licence holder who
+/// also holds a private or commercial aeroplane licence keeps the night VFR
+/// rating's rules for single-pilot flying.
+pub(super) fn at_night_on_the_licence(held: &BTreeSet<TermId>) -> bool {
+    held.contains(&TermId::new("air-transport-aeroplane"))
+        || pilot_licences_in(held, AircraftCategory::Aeroplane) == [FlightCrewLicence::MultiCrew]
 }
 
 /// `noun` after "a", or "an" before a vowel: "an aeroplane", "a
@@ -1157,6 +1164,17 @@ mod tests {
                 "{licence}: {applying:?}"
             );
         }
+        // With another aeroplane licence, the multi-crew pilot licence holder
+        // keeps the night VFR rating's rules for single-pilot flying.
+        let applying = applying_to(&[
+            "multi-crew-aeroplane",
+            "commercial-aeroplane",
+            "night-vfr-rating",
+            "single-engine-aeroplane-class-rating",
+        ]);
+        for id in ["61.965(a)(i)", "61.965(a)(ii)", "61.970(1)|aeroplane"] {
+            assert!(applying.contains(&id.to_owned()), "{id}: {applying:?}");
+        }
     }
 
     /// The instrument rating with only the single-engine aeroplane
@@ -1324,20 +1342,30 @@ mod tests {
     }
 
     /// Reg 61.970(2) for the night VFR rating with the multi-engine
-    /// aeroplane class rating, and not with the single-engine one, nor for
-    /// the class rating alone.
+    /// aeroplane class rating and an aeroplane licence, and not with the
+    /// single-engine class rating, nor without the licence (au-casa#129),
+    /// nor for the class rating alone.
     #[test]
     fn the_multi_engine_night_vfr_flight_review_applies_with_the_class_rating() {
         let multi_engine = |held: &[&str]| applying_to(held).contains(&"61.970(2)".to_owned());
         assert!(multi_engine(&[
+            "private-aeroplane",
             "night-vfr-rating",
             "multi-engine-aeroplane-class-rating"
         ]));
         assert!(!multi_engine(&[
+            "private-aeroplane",
             "night-vfr-rating",
             "single-engine-aeroplane-class-rating"
         ]));
-        assert!(!multi_engine(&["multi-engine-aeroplane-class-rating"]));
+        assert!(!multi_engine(&[
+            "night-vfr-rating",
+            "multi-engine-aeroplane-class-rating"
+        ]));
+        assert!(!multi_engine(&[
+            "private-aeroplane",
+            "multi-engine-aeroplane-class-rating"
+        ]));
     }
 
     /// Every requirement applies to someone, in the order listed.
