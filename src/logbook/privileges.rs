@@ -14,6 +14,9 @@
 //! 61.855(a)). Its parts rest on the requirements of `requirements_for`, so
 //! a part rests only on requirements that apply to what is held, and one
 //! whose own requirement does not apply is left out.
+//!
+//! A privilege's id is fixed and is not derived from its name, so the name
+//! can be reworded without changing it.
 
 use std::collections::BTreeSet;
 
@@ -24,7 +27,7 @@ use super::currency::{
     TakeOffsOrLandings, CATEGORIES,
 };
 use super::licence_titles::{holds_pilot_licence_in, pilot_licences_in};
-use super::ratings_and_endorsements::{class_rating_id, InstrumentEndorsement, NIGHT_VFR_RATING};
+use super::ratings_and_endorsements::class_rating_id;
 use super::{category_id, class_id, class_name, term};
 use crate::aircraft::{AircraftCategory, AircraftClassRating};
 use crate::licence::FlightCrewLicence;
@@ -177,18 +180,19 @@ impl Held {
         )
     }
 
-    /// "At night under the VFR", through the first of these the pilot
-    /// holds, each resting on the class's flight review and with a passenger
-    /// on reg 61.395(2) too:
+    /// "At night under the VFR", through the first of these whose own night
+    /// requirement applies to what is held, each resting on the class's
+    /// flight review and with a passenger on reg 61.395(2) too; none where
+    /// none does:
     ///
     /// - the night VFR rating (reg 61.955), on its recent experience (reg
     ///   61.965) and its flight review (reg 61.970(1), or (2) in a
-    ///   multi-engine aeroplane);
+    ///   multi-engine aeroplane), where one of those applies;
     /// - the instrument rating (reg 61.855(b); table 61.375 item 3) with an
     ///   aeroplane instrument endorsement (reg 61.865(1)), the multi-engine
     ///   one for a multi-engine aeroplane (table 61.890 item 2), on the
     ///   instrument proficiency check for aeroplanes (reg 61.880(1)), and for
-    ///   multi-engine aeroplanes (reg 61.880(2)(a));
+    ///   multi-engine aeroplanes (reg 61.880(2)(a)), where those apply;
     /// - the multi-crew or air transport pilot licence with the aeroplane
     ///   category rating (reg 61.375(8)(a)(ii), (b)(ii)), on nothing more.
     ///
@@ -197,33 +201,37 @@ impl Held {
     /// the instrument proficiency check is valid, the part shows as not
     /// current, the cautious error.
     fn at_night(&self, aircraft: VfrAircraft) -> Option<Privilege> {
-        use InstrumentEndorsement as E;
         let multi_engine = aircraft == VfrAircraft::Class(MULTI_ENGINE);
-        let mut rests_on: Vec<R> = aircraft.flight_review().into_iter().collect();
-        let instrument_endorsement = if multi_engine {
-            self.holds(E::MultiEngineAeroplane.id())
-        } else {
-            self.holds(E::SingleEngineAeroplane.id()) || self.holds(E::MultiEngineAeroplane.id())
+        let applies = |requirements: &[R]| {
+            requirements
+                .iter()
+                .all(|requirement| requirement.applies_to(&self.0))
         };
-        if self.holds(NIGHT_VFR_RATING) {
-            rests_on.extend([
-                R::NightVfr(TakeOffsOrLandings::TakeOffs),
-                R::NightVfr(TakeOffsOrLandings::Landings),
-                R::NightVfrFlightReview(if multi_engine {
-                    NightVfrFlightReviewFor::MultiEngineAeroplanes
-                } else {
-                    NightVfrFlightReviewFor::Aeroplanes
-                }),
-            ]);
-        } else if instrument_endorsement {
-            rests_on.push(R::InstrumentProficiencyCheck(
-                ProficiencyCheckFor::Category(AEROPLANE),
-            ));
-            if multi_engine {
-                rests_on.push(R::InstrumentProficiencyCheck(
-                    ProficiencyCheckFor::MultiEngineAeroplanes,
-                ));
-            }
+        let night_vfr = [
+            R::NightVfr(TakeOffsOrLandings::TakeOffs),
+            R::NightVfr(TakeOffsOrLandings::Landings),
+            R::NightVfrFlightReview(if multi_engine {
+                NightVfrFlightReviewFor::MultiEngineAeroplanes
+            } else {
+                NightVfrFlightReviewFor::Aeroplanes
+            }),
+        ];
+        let checks: Vec<R> = [
+            Some(ProficiencyCheckFor::Category(AEROPLANE)),
+            multi_engine.then_some(ProficiencyCheckFor::MultiEngineAeroplanes),
+        ]
+        .into_iter()
+        .flatten()
+        .map(R::InstrumentProficiencyCheck)
+        .collect();
+        let mut rests_on: Vec<R> = aircraft.flight_review().into_iter().collect();
+        if night_vfr
+            .iter()
+            .any(|requirement| requirement.applies_to(&self.0))
+        {
+            rests_on.extend(night_vfr);
+        } else if applies(&checks) {
+            rests_on.extend(checks);
         } else if !(self.holds("multi-crew-aeroplane") || self.holds("air-transport-aeroplane")) {
             return None;
         }
@@ -416,6 +424,7 @@ mod tests {
         "private-aeroplane private-helicopter",
         "private-aeroplane private-helicopter multi-engine-aeroplane-class-rating",
         "multi-crew-aeroplane air-transport-aeroplane",
+        "air-transport-aeroplane night-vfr-rating single-engine-aeroplane-class-rating",
         "flight-instructor-rating",
         "simulator-instructor-rating",
         "flight-examiner-rating",
@@ -516,11 +525,37 @@ at-night-under-the-vfr|multi-engine-aeroplane
   As pilot in command or co-pilot: 61.745|multi-engine-aeroplane 61.880|aeroplane 61.880|multi-engine-aeroplane"
         );
         assert_eq!(
-            at_night("multi-engine-aeroplane-instrument-endorsement night-vfr-rating"),
+            at_night(
+                "private-aeroplane multi-engine-aeroplane-instrument-endorsement night-vfr-rating"
+            ),
             "at-night-under-the-vfr|single-engine-aeroplane
-  As pilot in command or co-pilot: 61.745|single-engine-aeroplane
+  As pilot in command or co-pilot: 61.745|single-engine-aeroplane 61.965(a)(i) 61.965(a)(ii) 61.970(1)|aeroplane
+  Taking off and landing with a passenger: 61.745|single-engine-aeroplane 61.965(a)(i) 61.965(a)(ii) 61.970(1)|aeroplane 61.395(2)(a) 61.395(2)(b)
 at-night-under-the-vfr|multi-engine-aeroplane
-  As pilot in command or co-pilot: 61.745|multi-engine-aeroplane 61.970(2)"
+  As pilot in command or co-pilot: 61.745|multi-engine-aeroplane 61.965(a)(i) 61.965(a)(ii) 61.970(2)
+  Taking off and landing with a passenger: 61.745|multi-engine-aeroplane 61.965(a)(i) 61.965(a)(ii) 61.970(2) 61.395(2)(a) 61.395(2)(b)"
+        );
+    }
+
+    /// A route is taken only where its own night requirement applies: the
+    /// night VFR rating's rules do not for a single-engine class rating held
+    /// without an aeroplane licence, so there is no card at night, and with
+    /// an aeroplane instrument endorsement the instrument rating's route is
+    /// taken instead.
+    #[test]
+    fn at_night_through_a_route_that_applies() {
+        let at_night = |ids: &str| shown(ids, "at-night");
+        assert_eq!(
+            at_night("night-vfr-rating single-engine-aeroplane-class-rating"),
+            ""
+        );
+        assert_eq!(
+            at_night(
+                "night-vfr-rating single-engine-aeroplane-class-rating \
+                 single-engine-aeroplane-instrument-endorsement"
+            ),
+            "at-night-under-the-vfr|single-engine-aeroplane
+  As pilot in command or co-pilot: 61.745|single-engine-aeroplane 61.880|aeroplane"
         );
     }
 
