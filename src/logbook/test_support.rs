@@ -180,7 +180,7 @@ pub(crate) fn flight_test(purposes: &[(CheckPurpose, CheckOutcome)]) -> Assessme
             .iter()
             .map(|&(purpose, outcome)| AssessedPurpose { purpose, outcome })
             .collect(),
-        flight_review_ratings: Vec::new(),
+        ..AssessmentInformation::default()
     }
 }
 

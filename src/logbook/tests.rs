@@ -757,7 +757,9 @@ fn an_assessment_is_asked_its_check_and_its_outcome_or_its_purposes() {
             "check_type",
             "outcome",
             "check_purposes",
-            "flight_review_ratings"
+            "flight_review_ratings",
+            "instrument_endorsement",
+            "licence_level"
         ]
     );
     assert_eq!(applicable, ["check_type", "flight_review_ratings"]);
@@ -786,6 +788,116 @@ fn an_assessment_is_asked_its_check_and_its_outcome_or_its_purposes() {
         required(json!({"check_type": "flight_test"})),
         ["check_purposes"]
     );
+}
+
+/// Which instrument endorsement a flight test was for is asked when its
+/// purposes include the instrument endorsement, and which pilot licence when
+/// they include any aircraft category rating (reg 61.730(3)); neither is
+/// asked of another check whose answers still hold such purposes.
+#[test]
+fn a_flight_test_is_asked_which_endorsement_or_licence_it_was_for() {
+    let assessment = an_assessment();
+    let entry = an_entry();
+    let record = Record::Assessment {
+        assessment: &assessment,
+        entry: &entry,
+    };
+    let purpose = |kind, value| json!({"kind": kind, "value": value, "answer": "passed"});
+    let endorsement = purpose("operational_endorsement", "instrument_endorsement");
+    let helicopter = purpose("category_rating", "helicopter_category_rating");
+    let rating = purpose("operational_rating", "instrument_rating");
+    let applicable = |check, purposes| {
+        asked_and_applicable(
+            record,
+            json!({"check_type": check, "check_purposes": purposes}),
+        )
+        .1
+    };
+    assert_eq!(
+        applicable("flight_test", json!([rating, endorsement])),
+        ["check_type", "check_purposes", "instrument_endorsement"]
+    );
+    assert_eq!(
+        applicable("flight_test", json!([helicopter])),
+        ["check_type", "check_purposes", "licence_level"]
+    );
+    assert_eq!(
+        applicable("flight_test", json!([rating])),
+        ["check_type", "check_purposes"]
+    );
+    assert_eq!(
+        applicable("flight_review", json!([helicopter, endorsement])),
+        ["check_type", "flight_review_ratings"]
+    );
+    let questions = Casa::new().questions_for(record);
+    let required: Vec<_> = questions
+        .required_unanswered_for(
+            record,
+            Some(&AuthoritySpecificInformation::new(json!({
+                "check_type": "flight_test",
+                "check_purposes": [helicopter, endorsement],
+            }))),
+        )
+        .into_iter()
+        .map(|question| question.key)
+        .collect();
+    assert_eq!(required, ["instrument_endorsement", "licence_level"]);
+}
+
+/// The instrument endorsements are table 61.890's column 1, in its order,
+/// and the levels the pilot licences a category rating can be for.
+#[test]
+fn the_endorsements_and_levels_offered_are_their_stored_spellings() {
+    let assessment = an_assessment();
+    let entry = an_entry();
+    let questions = Casa::new().questions_for(Record::Assessment {
+        assessment: &assessment,
+        entry: &entry,
+    });
+    let choices = |key| -> Vec<Choice> {
+        match &questions.iter().find(|q| q.key == key).unwrap().answer {
+            Answer::Choice(choices) => choices.clone(),
+            _ => panic!("{key} is not a choice"),
+        }
+    };
+    let offered = |key| -> Vec<String> {
+        choices(key)
+            .iter()
+            .map(|choice| format!("{}: {} ({})", choice.value, choice.label, choice.regulation))
+            .collect()
+    };
+    assert_eq!(
+        offered("instrument_endorsement"),
+        [
+            "single_engine_aeroplane_instrument_endorsement: Single-engine aeroplane instrument endorsement (Table 61.890, item 1)",
+            "multi_engine_aeroplane_instrument_endorsement: Multi-engine aeroplane instrument endorsement (Table 61.890, item 2)",
+            "single_engine_helicopter_instrument_endorsement: Single-engine helicopter instrument endorsement (Table 61.890, item 3)",
+            "multi_engine_helicopter_instrument_endorsement: Multi-engine helicopter instrument endorsement (Table 61.890, item 4)",
+            "powered_lift_aircraft_instrument_endorsement: Powered-lift aircraft instrument endorsement (Table 61.890, item 5)",
+            "gyroplane_instrument_endorsement: Gyroplane instrument endorsement (Table 61.890, item 6)",
+            "airship_instrument_endorsement: Airship instrument endorsement (Table 61.890, item 7)",
+            "iap_2d_instrument_endorsement: IAP 2D instrument endorsement (Table 61.890, item 8)",
+            "iap_3d_instrument_endorsement: IAP 3D instrument endorsement (Table 61.890, item 9)",
+        ]
+    );
+    assert_eq!(
+        offered("licence_level"),
+        [
+            "recreational: Recreational pilot licence (61.010)",
+            "private: Private pilot licence (61.010)",
+            "commercial: Commercial pilot licence (61.010)",
+            "air_transport: Air transport pilot licence (61.010)",
+        ]
+    );
+    // What the questions offer is what the format reads and writes.
+    for key in ["instrument_endorsement", "licence_level"] {
+        for choice in choices(key) {
+            let stored = json!({key: choice.value});
+            let read = read_assessment(stored.clone()).unwrap();
+            assert_ne!(read, AssessmentInformation::default(), "{}", choice.value);
+            assert_eq!(read.to_information().into_value(), stored);
+        }
+    }
 }
 
 /// The stored order is part of format v2: the licences in reg 61.010's
@@ -1227,7 +1339,7 @@ fn information_on_an_assessment_that_cannot_be_read_is_refused_before_it_is_save
         )
     };
     assert!(problems(json!({"outcome": "passed"})).is_empty());
-    assert!(problems(json!({"_version": 3, "outcome": "passed"})).is_empty());
+    assert!(problems(json!({"_version": 4, "outcome": "passed"})).is_empty());
     // Information on an entry is not information on an assessment.
     let refused = problems(json!({"approved_fstd": true}));
     assert_eq!(refused.len(), 1);
@@ -1311,12 +1423,12 @@ fn stored_information_on_an_assessment_must_carry_its_version() {
         Err(AssessmentInformationError::UnsupportedVersion)
     );
     assert_eq!(
-        stored(json!({"_version": 3, "outcome": "passed"}))
+        stored(json!({"_version": 4, "outcome": "passed"}))
             .unwrap()
             .outcome,
         Some(CheckOutcome::Passed)
     );
-    assert_eq!(AssessmentInformation::VERSION, 3);
+    assert_eq!(AssessmentInformation::VERSION, 4);
 }
 
 /// Regs 61.745(3) and (3A).
@@ -1542,7 +1654,7 @@ const PURPOSES: AssessmentInformationError =
 
 #[rstest]
 #[case::not_an_object(json!("passed"), AssessmentInformationError::NotAnObject)]
-#[case::another_version(json!({"_version": 1}), AssessmentInformationError::UnsupportedVersion)]
+#[case::another_version(json!({"_version": 2}), AssessmentInformationError::UnsupportedVersion)]
 #[case::version_1s_purpose(json!({"check_purpose": "instrument rating"}), AssessmentInformationError::UnknownKey("check_purpose".into()))]
 #[case::version_1s_check_type(json!({"check_type": "flight review"}), AssessmentInformationError::InvalidAnswer("check_type"))]
 #[case::outcome_as_yes_no(json!({"outcome": true}), AssessmentInformationError::InvalidAnswer("outcome"))]
@@ -1560,6 +1672,8 @@ const PURPOSES: AssessmentInformationError =
     {"kind": "licence", "value": "private_pilot_licence", "answer": "passed"},
     {"kind": "licence", "value": "private_pilot_licence", "answer": "failed"},
 ]}), PURPOSES)]
+#[case::an_endorsements_id(json!({"instrument_endorsement": "iap-3d-instrument-endorsement"}), AssessmentInformationError::InvalidAnswer("instrument_endorsement"))]
+#[case::a_licences_name(json!({"licence_level": "private_pilot_licence"}), AssessmentInformationError::InvalidAnswer("licence_level"))]
 fn what_is_not_the_assessment_format_is_refused(
     #[case] stored: Value,
     #[case] error: AssessmentInformationError,
@@ -1599,7 +1713,7 @@ fn an_entry_at_version_2_is_current_without_its_answers_read() {
 }
 
 #[test]
-fn an_assessment_at_version_3_is_current() {
+fn an_assessment_at_version_4_is_current() {
     let assessment = an_assessment();
     let entry = an_entry();
     assert_eq!(
@@ -1608,14 +1722,14 @@ fn an_assessment_at_version_3_is_current() {
                 assessment: &assessment,
                 entry: &entry
             },
-            json!({"_version": 3})
+            json!({"_version": 4})
         ),
         Ok(None)
     );
 }
 
-/// An assessment of version 2 in entry `e1`, a flight in `aircraft_type`,
-/// migrated.
+/// An assessment's stored information in entry `e1`, a flight in
+/// `aircraft_type`, migrated.
 fn assessment_migrated_in(
     aircraft_type: &str,
     stored: Value,
@@ -1654,7 +1768,7 @@ fn a_flight_review_at_version_2_is_for_its_aircrafts_class_rating(
     assert_eq!(
         migrated,
         json!({
-            "_version": 3,
+            "_version": 4,
             "check_type": "flight_review",
             "flight_review_ratings": [
                 {"kind": "class_rating", "value": class_rating, "answer": outcome}
@@ -1693,7 +1807,7 @@ fn what_a_migration_of_version_2_keeps(#[case] answers: Value) {
     let mut stored = answers.clone();
     stored["_version"] = 2.into();
     let mut expected = answers;
-    expected["_version"] = 3.into();
+    expected["_version"] = 4.into();
     assert_eq!(assessment_migrated_in("C172", stored), Ok(Some(expected)));
 }
 
@@ -1707,7 +1821,7 @@ fn a_flight_review_at_version_2_in_no_class_is_left_for_the_pilot() {
     let migrated = assessment_migrated_in("EC35", stored).unwrap().unwrap();
     assert_eq!(
         migrated,
-        json!({"_version": 3, "check_type": "flight_review"})
+        json!({"_version": 4, "check_type": "flight_review"})
     );
     let assessment = an_assessment();
     let entry = test_support::entry(test_support::flown("e1", date!(2026 - 11 - 06), "EC35"));
@@ -1737,8 +1851,134 @@ fn a_version_2_assessment_that_cannot_be_rewritten_is_unreadable(
     }
 }
 
+/// Version 4 asks which instrument endorsement, or which pilot licence, a
+/// flight test was for, which only the pilot can say: version 3 is
+/// restamped with every answer kept, once each purpose that needs one has
+/// its answer, added by hand where it had none, and an answer to either
+/// where it does not apply is dropped.
+#[test]
+fn an_assessment_at_version_3_is_migrated_once_it_has_its_new_answers() {
+    let assessment = an_assessment();
+    let entry = an_entry();
+    let record = Record::Assessment {
+        assessment: &assessment,
+        entry: &entry,
+    };
+    let endorsement = json!({"kind": "operational_endorsement", "value": "instrument_endorsement", "answer": "passed"});
+    let aeroplane = json!({"kind": "category_rating", "value": "aeroplane_category_rating", "answer": "passed"});
+    let rating =
+        json!({"kind": "operational_rating", "value": "instrument_rating", "answer": "failed"});
+    let review = json!({"kind": "class_rating", "value": "single_engine_aeroplane_class_rating", "answer": "passed"});
+    let restamped = |mut value: Value| {
+        value["_version"] = 4.into();
+        Some(value)
+    };
+    for version_3 in [
+        json!({"_version": 3, "check_type": "flight_review", "flight_review_ratings": [review]}),
+        json!({"_version": 3, "check_type": "flight_test", "check_purposes": [rating]}),
+        json!({
+            "_version": 3,
+            "check_type": "flight_test",
+            "check_purposes": [aeroplane, rating, endorsement],
+            "instrument_endorsement": "iap_3d_instrument_endorsement",
+            "licence_level": "commercial",
+        }),
+        // Purposes stored on another check are not asked about.
+        json!({"_version": 3, "check_type": "flight_review", "flight_review_ratings": [review], "check_purposes": [endorsement]}),
+    ] {
+        let migrated = migrated_as(record, version_3.clone());
+        assert_eq!(migrated, Ok(restamped(version_3.clone())), "{version_3}");
+        assert_eq!(migrated_as(record, migrated.unwrap().unwrap()), Ok(None));
+    }
+    for (version_3, version_4) in [
+        (
+            json!({"_version": 3, "check_type": "flight_test", "check_purposes": [rating], "instrument_endorsement": "gyroplane_instrument_endorsement", "licence_level": "private"}),
+            json!({"_version": 4, "check_type": "flight_test", "check_purposes": [rating]}),
+        ),
+        (
+            json!({"_version": 3, "check_type": "flight_review", "flight_review_ratings": [review], "check_purposes": [endorsement], "instrument_endorsement": "iap_2d_instrument_endorsement"}),
+            json!({"_version": 4, "check_type": "flight_review", "flight_review_ratings": [review], "check_purposes": [endorsement]}),
+        ),
+    ] {
+        assert_eq!(migrated_as(record, version_3), Ok(Some(version_4)));
+    }
+}
+
+/// A flight test of version 2 goes through version 3 to version 4, with an
+/// answer the pilot added by hand to it still of version 2.
+#[test]
+fn an_assessment_at_version_2_with_its_new_answers_is_migrated_to_version_4() {
+    let stored = json!({
+        "_version": 2,
+        "check_type": "flight_test",
+        "check_purposes": [
+            {"kind": "category_rating", "value": "helicopter_category_rating", "answer": "passed"}
+        ],
+        "licence_level": "recreational",
+    });
+    let mut expected = stored.clone();
+    expected["_version"] = 4.into();
+    assert_eq!(assessment_migrated_in("C172", stored), Ok(Some(expected)));
+}
+
 #[rstest]
-#[case::newer(json!({"_version": 4}), "newer")]
+#[case::no_endorsement(
+    json!([{"kind": "operational_endorsement", "value": "instrument_endorsement", "answer": "passed"}]),
+    &["\"instrument_endorsement\""],
+)]
+#[case::no_licence(
+    json!([{"kind": "category_rating", "value": "gyroplane_category_rating", "answer": "failed"}]),
+    &["\"licence_level\""],
+)]
+#[case::neither(
+    json!([
+        {"kind": "category_rating", "value": "aeroplane_category_rating", "answer": "passed"},
+        {"kind": "operational_endorsement", "value": "instrument_endorsement", "answer": "passed"},
+    ]),
+    &["\"instrument_endorsement\"", "\"licence_level\""],
+)]
+fn an_assessment_without_its_new_answers_needs_them(
+    #[case] purposes: Value,
+    #[case] missing: &[&str],
+) {
+    for version in [2, 3] {
+        let stored =
+            json!({"_version": version, "check_type": "flight_test", "check_purposes": purposes});
+        let refused = assessment_migrated_in("C172", stored).unwrap_err();
+        let MigrationRefused::NeedsAnswer(message) = refused else {
+            panic!("{refused:?} at version {version} does not need an answer");
+        };
+        for key in missing {
+            assert!(message.contains(key), "{message}");
+        }
+        if missing.contains(&"\"licence_level\"") {
+            assert!(message.contains("\"private\", \"commercial\""), "{message}");
+        }
+        if missing.contains(&"\"instrument_endorsement\"") {
+            assert!(
+                message.contains("one of \"single_engine_aeroplane_instrument_endorsement\", "),
+                "{message}"
+            );
+        }
+    }
+}
+
+#[test]
+fn an_assessment_at_version_3_that_does_not_read_is_unreadable() {
+    for version_3 in [
+        json!({"_version": 3, "check_purpose": "instrument rating"}),
+        json!({"_version": 3, "instrument_endorsement": "iap_4d_instrument_endorsement"}),
+        json!({"_version": 3, "check_type": "flight_review", "outcome": "yes"}),
+    ] {
+        assert!(matches!(
+            assessment_migrated_in("C172", version_3),
+            Err(MigrationRefused::Unreadable(_))
+        ));
+    }
+}
+
+#[rstest]
+#[case::newer(json!({"_version": 5}), "newer")]
 #[case::no_version(json!({"approved_fstd": true}), "unreadable")]
 #[case::not_an_object(json!([]), "unreadable")]
 #[case::version_0(json!({"_version": 0}), "too_old")]

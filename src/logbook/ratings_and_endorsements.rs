@@ -183,8 +183,23 @@ impl InstrumentEndorsement {
         }
     }
 
+    /// Its item of table 61.890.
+    pub(crate) fn table_item(self) -> &'static str {
+        match self {
+            Self::SingleEngineAeroplane => "Table 61.890, item 1",
+            Self::MultiEngineAeroplane => "Table 61.890, item 2",
+            Self::SingleEngineHelicopter => "Table 61.890, item 3",
+            Self::MultiEngineHelicopter => "Table 61.890, item 4",
+            Self::PoweredLiftAircraft => "Table 61.890, item 5",
+            Self::Gyroplane => "Table 61.890, item 6",
+            Self::Airship => "Table 61.890, item 7",
+            Self::Iap2D => "Table 61.890, item 8",
+            Self::Iap3D => "Table 61.890, item 9",
+        }
+    }
+
     /// Its name, as column 1 of table 61.890 gives it.
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::SingleEngineAeroplane => "single-engine aeroplane instrument endorsement",
             Self::MultiEngineAeroplane => "multi-engine aeroplane instrument endorsement",
