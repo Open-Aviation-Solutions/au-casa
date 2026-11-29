@@ -288,23 +288,24 @@ to the trait.
   61.970 counts a session in any approved flight simulation training device
   as "an approved flight simulator", since a session does not record the
   device's kind, as reg 61.395(2) does; and reads (2)'s "multi-engine
-  aeroplane" as the multi-engine class, as reg 61.880(2) is read. The instrument rating
-  gives a privilege in a category or an approach only with its instrument
-  endorsement (reg 61.865), so reg 61.870(3) and reg 61.880 apply for the
-  aircraft category and class endorsements held (Part 1 of table 61.890), the
-  multi-engine checks for the multi-engine ones only, and reg 61.870(4) and
-  (5) for the IAP 2D and IAP 3D instrument endorsements, and reg 61.900(2)
-  for the IAP 3D one; regs 61.860(2) and (3), 61.870(2), (6) and (7) and
-  61.875 apply for the rating. Each of these but reg 61.870(3) and reg 61.880
-  applies only with a Part 1 endorsement held, as the rating is exercised in
-  no aircraft without one (the owner, on au-casa#129): neither the rating
-  alone nor an IAP 2D or IAP 3D endorsement alone gives any. An instrument endorsement held
-  implies the instrument rating (its applicant must hold one, reg
-  61.905(1)(a)), and the IAP 3D instrument endorsement the IAP 2D one (item
-  9 of table 61.890), so an endorsement recorded alone does not give only
-  some of its rows. A flight review applies for its
-  class rating, except that the single-engine aeroplane one ("Flight review
-  for single-engine aeroplanes", id kept) applies to the holder of either
+  aeroplane" as the multi-engine class, as reg 61.880(2) is read. The
+  instrument rating gives a privilege in a category or an approach only with
+  its instrument endorsement (reg 61.865), so reg 61.870(3) and reg 61.880
+  apply for the aircraft category and class endorsements held (Part 1 of
+  table 61.890), the multi-engine checks for the multi-engine ones only, and
+  reg 61.870(4) and (5) for the IAP 2D and IAP 3D instrument endorsements,
+  and reg 61.900(2) for the IAP 3D one; regs 61.860(2) and (3), 61.870(2),
+  (6) and (7) and 61.875 apply for the rating. Every one of these needs a
+  Part 1 endorsement held, as the rating is exercised in no aircraft without
+  one (reg 61.865(1); the owner, on au-casa#129): reg 61.870(3) and reg
+  61.880 one in their own category or class, the rest any one. Neither the
+  rating alone nor an IAP 2D or IAP 3D endorsement alone gives any. The IAP
+  3D instrument endorsement held implies the IAP 2D one (item 9 of table
+  61.890), so recorded alone it does not give only some of its rows; the
+  instrument rating is not implied, as no row needs it. A flight review
+  applies for its class rating, except that the single-engine aeroplane one
+  ("Flight review for single-engine aeroplanes", id kept) applies to the
+  holder of either
   aeroplane class rating and is current through the later of the single-engine
   and multi-engine reviews (regs 61.375(4), 61.745; au-casa#133). The
   decision counts the multi-engine review when that rating is held; au-casa

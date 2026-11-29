@@ -37,7 +37,7 @@ use time::Date;
 use crate::aircraft::{AircraftCategory, AircraftClassRating};
 use crate::logbook::licence_titles::holds_pilot_licence_in;
 use crate::logbook::ratings_and_endorsements::{
-    class_rating_id, InstrumentEndorsement, INSTRUMENT_RATING, NIGHT_VFR_RATING,
+    class_rating_id, InstrumentEndorsement, NIGHT_VFR_RATING,
 };
 use crate::logbook::{class_name, Casa};
 
@@ -722,18 +722,16 @@ pub(super) fn left_out_until(
     (!parts.is_empty()).then(|| parts.join(" and "))
 }
 
-/// `held`, with what holding it implies: an instrument endorsement of table
-/// 61.890 the instrument rating, which its applicant must hold (reg
-/// 61.905(1)(a)), and the IAP 3D instrument endorsement the IAP 2D one,
-/// which its applicant must hold (item 9 of table 61.890, column 3, under
-/// reg 61.905(1)(b)). So a pilot who records an endorsement and not what it
-/// is granted on is not given only some of the rows it implies.
+/// `held`, with what holding it implies: the IAP 3D instrument endorsement
+/// the IAP 2D one, which its applicant must hold (item 9 of table 61.890,
+/// column 3, under reg 61.905(1)(b)). So a pilot who records the IAP 3D
+/// endorsement and not the IAP 2D one is not given only some of its rows.
+/// The instrument rating, which an endorsement's applicant must hold (reg
+/// 61.905(1)(a)), is not implied: no row reads it, as each of its rows needs
+/// a Part 1 endorsement instead (reg 61.865(1)).
 fn with_implied(held: &BTreeSet<TermId>) -> BTreeSet<TermId> {
     let holds = |endorsement: InstrumentEndorsement| held.contains(&TermId::new(endorsement.id()));
     let mut implied = held.clone();
-    if InstrumentEndorsement::ALL.into_iter().any(holds) {
-        implied.insert(TermId::new(INSTRUMENT_RATING));
-    }
     if holds(InstrumentEndorsement::Iap3D) {
         implied.insert(TermId::new(InstrumentEndorsement::Iap2D.id()));
     }
@@ -1235,27 +1233,10 @@ mod tests {
         }
     }
 
-    /// An endorsement recorded without the instrument rating implies it, and
-    /// the IAP 3D instrument endorsement without the IAP 2D one implies that.
+    /// The IAP 3D instrument endorsement recorded without the IAP 2D one
+    /// implies it.
     #[test]
     fn an_endorsement_implies_what_it_is_granted_on() {
-        assert_eq!(
-            applying_to(&[
-                "single-engine-aeroplane-instrument-endorsement",
-                "iap-2d-instrument-endorsement"
-            ]),
-            [
-                "61.870(2)",
-                "61.870(3)|aeroplane",
-                "61.870(4)",
-                "61.870(6)",
-                "61.870(7)",
-                "61.875",
-                "61.880|aeroplane",
-                "61.860(2)",
-                "61.860(3)",
-            ]
-        );
         assert_eq!(
             applying_to(&[
                 "single-engine-aeroplane-instrument-endorsement",
