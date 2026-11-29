@@ -75,14 +75,19 @@ answers one such question:
   version 3, the ratings it was for (`flight_review_ratings`, au-casa#131),
   stored as the purposes are, of `CheckPurpose::REVIEWED`: the class ratings
   and the night VFR rating, others added when needed; and, from version 4
-  (au-casa#123), for a flight test whose purposes include the instrument
-  endorsement, which one of table 61.890 it was for
-  (`instrument_endorsement`, one for each test: a test for two is recorded
-  as two assessments), and for one whose purposes include an aircraft
-  category rating, which pilot licence it was for (`licence_level`, reg
-  61.730(3): `recreational`, `private`, `commercial` or `air_transport`),
-  each a question of its own after the purposes, required, applying through
-  the kernel's `Condition::Chosen`; the checks read an assessment without the answers to questions
+  (au-casa#123, au-casa#141), a purpose for each instrument endorsement of
+  table 61.890, in its order, of kind `operational_endorsement` and spelt
+  by column 1 (`single_engine_aeroplane_instrument_endorsement` …
+  `iap_2d_instrument_endorsement`, `iap_3d_instrument_endorsement`), each
+  citing its item, in place of version 3's one `instrument_endorsement` for
+  any: one flight test is for each endorsement it was for, with its own
+  outcome, as an initial instrument rating test is for the rating and at
+  least a Part 1 and a Part 2 endorsement (regs 61.885(1)(b), 61.905(2)(c));
+  and for a flight test whose purposes include an aircraft category rating,
+  which pilot licence it was for (`licence_level`, reg 61.730(3):
+  `recreational`, `private`, `commercial` or `air_transport`), a question of
+  its own after the purposes, required, applying through the kernel's
+  `Condition::Chosen`; the checks read an assessment without the answers to questions
   that do not apply to it, as an entry; au-casa#60), two
   stored formats whose every key and spelling is mapped by hand, with no
   derived serde, each under a version of its own (the kernel's reserved key
@@ -132,8 +137,8 @@ answers one such question:
   licence's title is in the category of the entry's aircraft, read as
   `problems_for` reads it (`guards::category_of`, not the `classification`
   passed), a category rating's (reg 61.730(3)) is `licence_level`'s licence
-  in the category the purpose names, the instrument endorsement's is the one
-  `instrument_endorsement` names, and the examiner rating's is the flight
+  in the category the purpose names, an instrument endorsement's is the
+  endorsement of table 61.890 it is for, and the examiner rating's is the flight
   examiner rating, the only one of reg 61.010's two listed (the owner, on
   au-casa#115); nothing for a purpose CASA lists no single id for (the
   instructor rating covers the flight and simulator instructor ratings), for
@@ -143,9 +148,11 @@ answers one such question:
   exhaustively, so a new one does not compile until it says what it grants,
   and a test holds every grant to the two lists. The grants alone can leave
   a licence `licence_problems` refuses: a passed instrument rating test
-  grants at most the one instrument endorsement recorded, where reg
-  61.885(1)(b) needs one of each Part of table 61.890, and that refusal tells
-  the pilot what is missing, as the owner decided on au-casa#115), the
+  grants only the instrument endorsements recorded as passed among its
+  purposes, where reg 61.885(1)(b) needs one of each Part of table 61.890,
+  so a test recorded without one of each, or with one failed, leaves the
+  rating without it, and that refusal tells the pilot what is missing, as
+  the owner decided on au-casa#115), the
   pilot's currency against them (`currency`), and CASA's own totals
   (`totals`, over the entries that count, each with a stable id and the
   total it is part of, the classes of aeroplane under aeroplane time; solo
@@ -405,9 +412,9 @@ to the trait.
     navigation system of a kind the holder has never used: entries do not
     record the navigation system, and it is a once-in-a-career condition;
   - reg 61.900(2)(a), the flight test for the IAP 3D instrument endorsement
-    within 12 months: which endorsement a flight test was for is recorded
-    from version 4 of the information on an assessment (au-casa#123), but
-    not yet read by the check, and (b)(ii) already counts a passed flight
+    within 12 months: which endorsements a flight test was for are recorded
+    from version 4 of the information on an assessment, each a purpose of
+    its own (au-casa#123, au-casa#141), but not yet read by the check, and (b)(ii) already counts a passed flight
     test whose flight had a 3D approach, for 15 months.
 - **Testing:** each check's unit tests assert its boundaries (the window's
   edge and the expiry, the category guard where it has one, an entry dated after the
@@ -647,18 +654,23 @@ ratings, for the pilot to answer, and counts for nothing until then, as
 nothing else is guessed. Every other answer and check is kept. An
 assessment's migration reads the real entry it names, so the host passes
 that entry, not a stand-in. `assessment_information::migrate_from_version_3`
-(au-casa#123) rewrites it from version 3 to version 4, which added
-`instrument_endorsement` and `licence_level`: it restamps the version and
-keeps every answer but an answer to either new question where it does not
-apply, and refuses information whose purposes include the instrument
-endorsement or an aircraft category rating without its new answer, as only
-the pilot can say (the owner's decision on au-casa#123). Version 2 goes
-through version 3 to version 4, one step after the other. The refusal is the
-kernel's `MigrationRefused::NeedsAnswer` (logbook-shared-kernel 0.15.0), whose
-message says which answer to add, under which key; the pilot adds it to the
-stored information as it stands, still at its old version, so versions 2
-and 3 are read with the keys version 4 added, and the answer is kept on the
-way. pilot-logbook cannot yet rewrite a migrated assessment's information,
+(au-casa#123, au-casa#141) rewrites it from version 3 to version 4, which
+added `licence_level` and replaced the one purpose `instrument_endorsement`
+with a purpose for each instrument endorsement of table 61.890: it restamps
+the version and keeps every answer but a `licence_level` where it does not
+apply, and the purpose `instrument_endorsement` on a check that is not a
+flight test, which are dropped; and it refuses a flight test whose purposes
+include `instrument_endorsement`, or an aircraft category rating without
+`licence_level`, as only the pilot can say which endorsements or which
+licence (the owner's decisions on au-casa#123 and au-casa#141). Version 2
+goes through version 3 to version 4, one step after the other. The refusal
+is the kernel's `MigrationRefused::NeedsAnswer` (logbook-shared-kernel
+0.15.0), whose message says what to replace or add, under which key, and
+lists the spellings it takes; the pilot changes the stored information as it
+stands, still at its old version, so versions 2 and 3 are read with
+`licence_level`, and the answer is kept on the way. No key for which
+instrument endorsement is read at version 2 or 3: none was ever stored (the
+owner, on au-casa#141). pilot-logbook cannot yet rewrite a migrated assessment's information,
 so it cannot take up a release with this migration until
 Open-Aviation-Solutions/pilot-logbook#299 is done. An earlier one, `AssessmentInformation::migrate_from_version_1`
 (run by pilot-logbook#206's `make migrate-assessment-purposes`), was removed

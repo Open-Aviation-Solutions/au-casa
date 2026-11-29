@@ -13,14 +13,12 @@ use logbook_shared_kernel::{
 };
 
 use super::assessment_information::{
-    instrument_endorsement_spelling, LicenceLevel, CHECK_PURPOSES, CHECK_TYPE,
-    FLIGHT_REVIEW_RATINGS, INSTRUMENT_ENDORSEMENT, LICENCE_LEVEL, OUTCOME,
+    LicenceLevel, CHECK_PURPOSES, CHECK_TYPE, FLIGHT_REVIEW_RATINGS, LICENCE_LEVEL, OUTCOME,
 };
 use super::entry_information::{
     APPROVED_FSTD, AZIMUTH_GUIDANCE_OPERATION, COURSE_DEVIATION_INDICATOR_OPERATION,
     CROSS_COUNTRY_FLIGHT, DME_OR_GNSS_ARRIVALS, RECEIVING_FLIGHT_TRAINING, ROUTE,
 };
-use super::ratings_and_endorsements::InstrumentEndorsement;
 use super::{
     AssessmentInformation, CheckOutcome, CheckPurpose, CheckType, EntryInformation, PurposeKind,
     SupervisionRoute,
@@ -157,9 +155,10 @@ fn guidance_applies() -> Condition {
 /// The questions about an assessment: the check, then its outcome or, for a
 /// flight test, its purposes, and for a flight review, the ratings it was
 /// for, each with its own outcome, since neither has an outcome of its own;
-/// then, for a flight test for the instrument endorsement, which one it was
-/// for, and for one for an aircraft category rating, which pilot licence it
-/// was for. Each is required where it applies, as pilot-logbook requires the
+/// then, for a flight test for an aircraft category rating, which pilot
+/// licence it was for. A flight test's purposes include each instrument
+/// endorsement of table 61.890, so one test is for each it was for. Each is
+/// required where it applies, as pilot-logbook requires the
 /// check and its outcome, a flight test must have its purposes and a flight
 /// review its ratings.
 fn for_assessment() -> Questions {
@@ -297,29 +296,6 @@ fn for_assessment() -> Questions {
                 },
             },
             applies_when: Some(is(FlightReview)),
-            required: true,
-        },
-        Question {
-            key: INSTRUMENT_ENDORSEMENT,
-            label: "Which instrument endorsement was the flight test for?".into(),
-            regulation: "61.890",
-            answer: Answer::Choice(
-                InstrumentEndorsement::ALL
-                    .into_iter()
-                    .map(|endorsement| {
-                        choice(
-                            instrument_endorsement_spelling(endorsement),
-                            endorsement.name(),
-                            endorsement.table_item(),
-                        )
-                    })
-                    .collect(),
-            ),
-            applies_when: Some(Condition::Chosen {
-                key: CHECK_PURPOSES,
-                kind: PurposeKind::OperationalEndorsement.as_str(),
-                value: Some(CheckPurpose::InstrumentEndorsement.as_str()),
-            }),
             required: true,
         },
         Question {

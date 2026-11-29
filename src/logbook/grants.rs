@@ -65,9 +65,8 @@ pub(super) fn grants_from(casa_rules: &Casa, assessment: &Assessment, entry: &En
 
 /// What a passed `purpose` grants; `None` when CASA lists no single title,
 /// rating or endorsement for it, and for a category rating without its
-/// `licence_level` or the instrument endorsement without its
-/// `instrument_endorsement`: each is required, but reading the information
-/// to save does not refuse it missing. `category` is the category of the
+/// `licence_level`: it is required, but reading the information to save
+/// does not refuse it missing. `category` is the category of the
 /// flight's aircraft, for a licence's title.
 fn grant(
     purpose: CheckPurpose,
@@ -107,10 +106,16 @@ fn grant(
         // flight engineer examiner rating, and only the first is listed (the
         // owner, on au-casa#115).
         P::ExaminerRating => rating(FLIGHT_EXAMINER_RATING),
-        // The endorsement `instrument_endorsement` names (table 61.890).
-        P::InstrumentEndorsement => information
-            .instrument_endorsement
-            .and_then(|endorsement| rating(endorsement.id())),
+        // The endorsement of table 61.890 the purpose is for.
+        P::SingleEngineAeroplaneInstrumentEndorsement
+        | P::MultiEngineAeroplaneInstrumentEndorsement
+        | P::SingleEngineHelicopterInstrumentEndorsement
+        | P::MultiEngineHelicopterInstrumentEndorsement
+        | P::PoweredLiftAircraftInstrumentEndorsement
+        | P::GyroplaneInstrumentEndorsement
+        | P::AirshipInstrumentEndorsement
+        | P::Iap2DInstrumentEndorsement
+        | P::Iap3DInstrumentEndorsement => rating(purpose.instrument_endorsement()?.id()),
         // Not listed in `ratings_and_endorsements`: no grant until they are.
         // The instructor rating is reg 61.010's term for more than one
         // listed rating (the flight and simulator instructor ratings), so
@@ -144,7 +149,6 @@ mod tests {
 
     use super::*;
     use crate::logbook::currency::CATEGORIES;
-    use crate::logbook::ratings_and_endorsements::InstrumentEndorsement;
     use crate::logbook::test_support::{
         aeroplane, assessed, entry, flight_review, flight_test, flown, unclassified,
     };
@@ -298,15 +302,32 @@ mod tests {
         );
     }
 
+    /// An initial instrument rating test, for the rating and an endorsement
+    /// of each Part of table 61.890 (reg 61.885(1)(b)), grants each passed.
     #[test]
-    fn an_instrument_endorsement_grants_the_one_it_names() {
-        let information = AssessmentInformation {
-            instrument_endorsement: Some(InstrumentEndorsement::Iap3D),
-            ..passed(&[CheckPurpose::InstrumentEndorsement])
-        };
+    fn each_passed_instrument_endorsement_grants_its_own() {
+        let information = flight_test(&[
+            (CheckPurpose::InstrumentRating, CheckOutcome::Passed),
+            (
+                CheckPurpose::MultiEngineAeroplaneInstrumentEndorsement,
+                CheckOutcome::Passed,
+            ),
+            (
+                CheckPurpose::Iap2DInstrumentEndorsement,
+                CheckOutcome::Passed,
+            ),
+            (
+                CheckPurpose::Iap3DInstrumentEndorsement,
+                CheckOutcome::Failed,
+            ),
+        ]);
         assert_eq!(
             granted(information, aeroplane("e", ON)),
-            [rating("iap-3d-instrument-endorsement")]
+            [
+                rating(INSTRUMENT_RATING),
+                rating("multi-engine-aeroplane-instrument-endorsement"),
+                rating("iap-2d-instrument-endorsement"),
+            ]
         );
     }
 
@@ -346,8 +367,8 @@ mod tests {
         );
     }
 
-    /// Every grant of every purpose, at every level, with every
-    /// endorsement and in every category, is one CASA lists, as a title or
+    /// Every grant of every purpose, at every level and in every category,
+    /// is one CASA lists, as a title or
     /// as a rating or endorsement: so the mapping and the lists keep in
     /// step.
     #[test]
@@ -366,26 +387,23 @@ mod tests {
         let mut granting = Vec::new();
         for purpose in CheckPurpose::ALL {
             for level in LicenceLevel::ALL {
-                for endorsement in InstrumentEndorsement::ALL {
-                    for category in CATEGORIES {
-                        let information = AssessmentInformation {
-                            check_purposes: vec![AssessedPurpose {
-                                purpose,
-                                outcome: CheckOutcome::Passed,
-                            }],
-                            instrument_endorsement: Some(endorsement),
-                            licence_level: Some(level),
-                            ..AssessmentInformation::default()
-                        };
-                        if let Some(grant) = grant(purpose, &information, Some(category)) {
-                            granting.push(purpose);
-                            match grant {
-                                Grant::LicenceTitle(id) => assert!(titles.contains(&id), "{id:?}"),
-                                Grant::RatingOrEndorsement(id) => {
-                                    assert!(listed.contains(&id), "{id:?}")
-                                }
-                                _ => unreachable!("CASA gives no other grant"),
+                for category in CATEGORIES {
+                    let information = AssessmentInformation {
+                        check_purposes: vec![AssessedPurpose {
+                            purpose,
+                            outcome: CheckOutcome::Passed,
+                        }],
+                        licence_level: Some(level),
+                        ..AssessmentInformation::default()
+                    };
+                    if let Some(grant) = grant(purpose, &information, Some(category)) {
+                        granting.push(purpose);
+                        match grant {
+                            Grant::LicenceTitle(id) => assert!(titles.contains(&id), "{id:?}"),
+                            Grant::RatingOrEndorsement(id) => {
+                                assert!(listed.contains(&id), "{id:?}")
                             }
+                            _ => unreachable!("CASA gives no other grant"),
                         }
                     }
                 }

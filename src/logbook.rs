@@ -98,9 +98,8 @@ pub(crate) fn information(entry: &Entry) -> Option<EntryInformation> {
 
 /// CASA's information on an assessment, read as it is stored, without the
 /// answers to questions that do not apply to it (a flight test's or a
-/// flight review's own outcome, another check's purposes or ratings, an
-/// `instrument_endorsement` or `licence_level` whose purpose is gone), as for
-/// an entry; `None` when the
+/// flight review's own outcome, another check's purposes or ratings, a
+/// `licence_level` whose purpose is gone), as for an entry; `None` when the
 /// assessment has none, or has information that cannot be read as stored.
 /// `entry` is the entry the assessment names.
 pub(crate) fn assessment_information(
@@ -120,8 +119,7 @@ pub(crate) fn assessment_information(
 /// [`assessment_information`]. A question on an assessment applies by its
 /// other answers only, never by its entry, so the answers that do not apply
 /// are a flight test's or a flight review's own outcome, another check's
-/// purposes or ratings, and an `instrument_endorsement` or `licence_level`
-/// whose purpose is gone. A reader of those keys must check the purposes as
+/// purposes or ratings, and a `licence_level` whose purpose is gone. A reader of those keys must check the purposes as
 /// well as the check type.
 pub(crate) fn stored_assessment_information(
     assessment: &Assessment,
@@ -257,13 +255,13 @@ impl LicensingAuthority for Casa {
     /// rating; the instrument rating, the private instrument rating, the
     /// night VFR rating and the examiner rating, their ratings (the
     /// examiner rating's being the flight examiner rating, the only one of
-    /// reg 61.010's two listed, the owner on au-casa#115); and the
-    /// instrument endorsement, the one `instrument_endorsement` names (table
-    /// 61.890). Nothing where CASA lists no such title (a multi-crew pilot
-    /// licence in a helicopter), for the other operational ratings (not
-    /// listed yet, and the instructor rating is reg 61.010's term for more
-    /// than one listed rating, so it names none), for a category rating or
-    /// instrument endorsement whose required answer is missing, for a failed
+    /// reg 61.010's two listed, the owner on au-casa#115); and an
+    /// instrument endorsement, the endorsement of table 61.890 it is for.
+    /// Nothing where CASA lists no such title (a multi-crew pilot licence in
+    /// a helicopter), for the other operational ratings (not listed yet, and
+    /// the instructor rating is reg 61.010's term for more than one listed
+    /// rating, so it names none), for a category rating whose required
+    /// `licence_level` is missing, for a failed
     /// purpose or any other check, or for an assessment whose information
     /// `problems_for` refuses or that has none.
     ///
@@ -273,10 +271,12 @@ impl LicensingAuthority for Casa {
     /// so such a test grants nothing at all, not only its licence's title.
     ///
     /// The grants alone can leave a licence that `licence_problems` refuses:
-    /// a passed instrument rating test grants the rating and at most the one
-    /// instrument endorsement recorded, where reg 61.885(1)(b) needs one of
-    /// Part 1 and one of Part 2 of table 61.890 with it. That refusal tells
-    /// the pilot which is missing (the owner, on au-casa#115).
+    /// a passed instrument rating test grants the rating and only the
+    /// instrument endorsements recorded as passed among its purposes, where
+    /// reg 61.885(1)(b) needs one of Part 1 and one of Part 2 of table 61.890
+    /// with it, so a test recorded without one of each, or with one failed,
+    /// leaves the rating without it. That refusal tells the pilot which is
+    /// missing (the owner, on au-casa#115).
     fn grants_from(
         &self,
         assessment: &Assessment,
@@ -442,12 +442,14 @@ impl LicensingAuthority for Casa {
     /// readable when it does not read as version 1. An assessment's of
     /// version 3 is rewritten as version 4
     /// (`assessment_information::migrate_from_version_3`): every applicable
-    /// answer kept, as version 4 only adds `instrument_endorsement` and
-    /// `licence_level`, and refused as needing an answer
-    /// (`MigrationRefused::NeedsAnswer`) when its purposes include the
-    /// instrument endorsement or an aircraft category rating without the new
-    /// answer it requires, saying which to add under which key, as only the
-    /// pilot can say; as not readable when it does not read as version 3. An
+    /// answer kept, as version 4 only adds `licence_level` and a purpose for
+    /// each instrument endorsement of table 61.890 in place of version 3's
+    /// one, `instrument_endorsement`, for any; and refused as needing an
+    /// answer (`MigrationRefused::NeedsAnswer`) when a flight test's purposes
+    /// include `instrument_endorsement`, or an aircraft category rating
+    /// without `licence_level`, saying what to replace or add under which
+    /// key, as only the pilot can say; as not readable when it does not read
+    /// as version 3. An
     /// assessment's of version 2 is first rewritten as version 3, a flight
     /// review's outcome moved to the class rating of its entry's aircraft
     /// (`assessment_information::migrate_from_version_2`), and refused as not
