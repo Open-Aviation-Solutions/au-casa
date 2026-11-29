@@ -614,13 +614,6 @@ mod tests {
                 text,
                 regulation,
             )
-            .with_report_leaves_out(if regulation == "61.885(1)(b)(i)" {
-                "The report leaves out reg 61.870(3) and the instrument proficiency check \
-                 until the endorsements are recorded."
-            } else {
-                "The report leaves out regs 61.870(4) and (5) and 61.900(2) until the \
-                 endorsement is recorded."
-            })
         };
         let part_1 = refused(
             "An instrument rating is granted only to a pilot who meets \"the requirements for \
@@ -634,18 +627,39 @@ mod tests {
              item in Part 2 of table 61.890\". Record the instrument endorsement held.",
             "61.885(1)(b)(ii)",
         );
+        let part_1_list = "regs 61.870(2) and (3) and (6) and (7) and 61.875 and 61.860(2) and \
+                           (3) and the instrument proficiency check";
+        let leaves_out = |problem: &LicenceProblem, list: &str, recorded: &str| {
+            problem.clone().with_report_leaves_out(format!(
+                "The report leaves out {list} until {recorded} recorded."
+            ))
+        };
         let problems = |ids: &[&str]| Casa::new().licence_problems(&[], &held(ids));
+        // Without a Part 1 endorsement, recording a Part 2 one alone brings
+        // nothing back (reg 61.865(1)), so its refusal leaves nothing out.
         assert_eq!(
             problems(&[INSTRUMENT_RATING]),
-            [part_1.clone(), part_2.clone()]
+            [
+                leaves_out(&part_1, part_1_list, "the endorsements are"),
+                part_2.clone()
+            ]
         );
         assert_eq!(
             problems(&[INSTRUMENT_RATING, "iap-3d-instrument-endorsement"]),
-            [part_1]
+            [leaves_out(
+                &part_1,
+                "regs 61.870(2) and (3) and (4) and (5) and (6) and (7) and 61.875 and \
+                 61.860(2) and (3) and 61.900(2) and the instrument proficiency check",
+                "the endorsements are"
+            )]
         );
         assert_eq!(
             problems(&[INSTRUMENT_RATING, "gyroplane-instrument-endorsement"]),
-            [part_2]
+            [leaves_out(
+                &part_2,
+                "regs 61.870(4) and (5) and 61.900(2)",
+                "the endorsement is"
+            )]
         );
     }
 
@@ -674,17 +688,24 @@ mod tests {
                 "The report leaves out {list} until {recorded} recorded."
             ))
         };
-        let part_1 = |list| note(list, "the endorsements are");
-        let part_2 = |list| note(list, "the endorsement is");
+        let part_1 = |list: &str| note(list, "the endorsements are");
+        let part_2 = |list: &str| note(list, "the endorsement is");
         let part_2_list = "regs 61.870(4) and (5) and 61.900(2)";
         let ir = INSTRUMENT_RATING;
+        // Without a Part 1 endorsement, a Part 2 one alone brings nothing back
+        // (reg 61.865(1)), so the Part 2 refusal leaves nothing out.
+        let rating_rows = "61.870(2) and (3) and (6) and (7) and 61.875 and 61.860(2) and (3)";
 
         // No night VFR rating: reg 61.395(2) is left out too, with Part 1.
-        let part_1_list = "regs 61.395(2) and 61.870(3) and the instrument proficiency check";
-        assert_eq!(notes(&[ir]), [part_1(part_1_list), part_2(part_2_list)]);
+        let part_1_list =
+            format!("regs 61.395(2) and {rating_rows} and the instrument proficiency check");
+        assert_eq!(notes(&[ir]), [part_1(&part_1_list), None]);
         assert_eq!(
             notes(&[ir, "iap-2d-instrument-endorsement"]),
-            [part_1(part_1_list)]
+            [part_1(
+                "regs 61.395(2) and 61.870(2) and (3) and (4) and (6) and (7) and 61.875 and \
+                 61.860(2) and (3) and the instrument proficiency check"
+            )]
         );
         assert_eq!(
             notes(&[ir, "single-engine-aeroplane-instrument-endorsement"]),
@@ -692,11 +713,8 @@ mod tests {
         );
 
         // With the night VFR rating the passenger rule applies already.
-        let part_1_list = "reg 61.870(3) and the instrument proficiency check";
-        assert_eq!(
-            notes(&[ir, NIGHT_VFR_RATING]),
-            [part_1(part_1_list), part_2(part_2_list)]
-        );
+        let part_1_list = format!("regs {rating_rows} and the instrument proficiency check");
+        assert_eq!(notes(&[ir, NIGHT_VFR_RATING]), [part_1(&part_1_list), None]);
 
         // Reg 61.395(2) is not left out where the licence is not for night
         // VFR in an aeroplane the rating would not authorise: an air
@@ -718,7 +736,7 @@ mod tests {
         ] {
             assert_eq!(
                 night_authorised(title),
-                [part_1(part_1_list), part_2(part_2_list)],
+                [part_1(&part_1_list), None],
                 "{title:?}"
             );
         }

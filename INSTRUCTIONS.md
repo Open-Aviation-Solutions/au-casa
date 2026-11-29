@@ -295,7 +295,10 @@ to the trait.
   multi-engine checks for the multi-engine ones only, and reg 61.870(4) and
   (5) for the IAP 2D and IAP 3D instrument endorsements, and reg 61.900(2)
   for the IAP 3D one; regs 61.860(2) and (3), 61.870(2), (6) and (7) and
-  61.875 apply for the rating. An instrument endorsement held
+  61.875 apply for the rating. Each of these but reg 61.870(3) and reg 61.880
+  applies only with a Part 1 endorsement held, as the rating is exercised in
+  no aircraft without one (the owner, on au-casa#129): neither the rating
+  alone nor an IAP 2D or IAP 3D endorsement alone gives any. An instrument endorsement held
   implies the instrument rating (its applicant must hold one, reg
   61.905(1)(a)), and the IAP 3D instrument endorsement the IAP 2D one (item
   9 of table 61.890), so an endorsement recorded alone does not give only
