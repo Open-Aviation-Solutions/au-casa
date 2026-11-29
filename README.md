@@ -65,7 +65,8 @@ What is covered:
   simulation training device, reg 61.010), what a type counts as, the
   recency and currency requirements of regs 61.395, 61.745, 61.860, 61.870,
   61.875, 61.880, 61.900, 61.965 and 61.970, which of them apply to the titles, ratings and
-  endorsements a pilot holds, and the pilot's currency against them, CASA's
+  endorsements a pilot holds, the privileges those carry and the requirements
+  each rests on, and the pilot's currency against them, CASA's
   own totals, the titles of licence it issues, each with an id, its ratings
   and endorsements (the class ratings, the design feature endorsements, the
   instrument rating and its instrument endorsements, the private instrument

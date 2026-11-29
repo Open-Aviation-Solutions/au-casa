@@ -48,15 +48,18 @@ use iap_3d_endorsement::three_d_approach;
 use instrument_approaches::InstrumentApproaches;
 use instrument_approaches_2d::InstrumentApproaches2D;
 use instrument_approaches_3d::InstrumentApproaches3D;
-use instrument_proficiency_check::{InstrumentProficiencyCheck, ProficiencyCheckFor};
+use instrument_proficiency_check::InstrumentProficiencyCheck;
+pub(super) use instrument_proficiency_check::ProficiencyCheckFor;
 use instrument_rating_limits::{circling_approach, single_pilot_operation};
-use night_vfr_flight_review::{NightVfrFlightReview, NightVfrFlightReviewFor};
+use night_vfr_flight_review::NightVfrFlightReview;
+pub(super) use night_vfr_flight_review::NightVfrFlightReviewFor;
 use single_pilot_ifr::SinglePilotIfr;
-use take_offs_and_landings::{TakeOffsAndLandings, TakeOffsOrLandings, TAKE_OFFS_AND_LANDINGS};
+pub(super) use take_offs_and_landings::TakeOffsOrLandings;
+use take_offs_and_landings::{TakeOffsAndLandings, TAKE_OFFS_AND_LANDINGS};
 
 /// A requirement CASA's rules check.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum CasaRequirement {
+pub(super) enum CasaRequirement {
     /// Reg 61.395(1)'s take-offs (paragraph (a)) or landings ((b)).
     PassengerDay(TakeOffsOrLandings),
     /// Reg 61.395(2)'s take-offs (paragraph (a)) or landings ((b)).
@@ -94,7 +97,7 @@ enum CasaRequirement {
 
 /// Reg 61.015's categories of aircraft, in its order, each with a
 /// requirement of reg 61.870(3). A registered sailplane is not one.
-const CATEGORIES: [AircraftCategory; 5] = [
+pub(super) const CATEGORIES: [AircraftCategory; 5] = [
     AircraftCategory::Aeroplane,
     AircraftCategory::Helicopter,
     AircraftCategory::PoweredLift,
@@ -206,7 +209,7 @@ impl CasaRequirement {
     /// category, `|` and the category's stored name
     /// (`61.970(1)|aeroplane`), and reg 61.970(2) bare, which originate here
     /// too (au-casa#131). Stable: a host may keep it.
-    fn id(self) -> RequirementId {
+    pub(super) fn id(self) -> RequirementId {
         match self {
             Self::FlightReview(class_rating) => self.qualified(class_rating),
             Self::InstrumentApproachesInCategory(category) => self.qualified(category),
@@ -563,7 +566,7 @@ impl CasaRequirement {
     ///   category rating, as reg 61.965(a); reg 61.970(2), to the holder of
     ///   the night VFR rating and the multi-engine aeroplane class rating (the
     ///   owner, on au-casa#131).
-    fn applies_to(self, held: &BTreeSet<TermId>) -> bool {
+    pub(super) fn applies_to(self, held: &BTreeSet<TermId>) -> bool {
         use InstrumentEndorsement as E;
         let holds = |id: &str| held.contains(&TermId::new(id));
         let instrument_endorsement_in = |category| {
@@ -729,7 +732,7 @@ pub(super) fn left_out_until(
 /// The instrument rating, which an endorsement's applicant must hold (reg
 /// 61.905(1)(a)), is not implied: no row reads it, as each of its rows needs
 /// a Part 1 endorsement instead (reg 61.865(1)).
-fn with_implied(held: &BTreeSet<TermId>) -> BTreeSet<TermId> {
+pub(super) fn with_implied(held: &BTreeSet<TermId>) -> BTreeSet<TermId> {
     let holds = |endorsement: InstrumentEndorsement| held.contains(&TermId::new(endorsement.id()));
     let mut implied = held.clone();
     if holds(InstrumentEndorsement::Iap3D) {
