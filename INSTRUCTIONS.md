@@ -212,7 +212,8 @@ to the trait.
   that reads it (the flight review) is given the entries, and an assessment
   is in the aircraft of the entry it names (`Assessment::entry`, by its
   `EntryId`); one whose entry is not among them, or is a session's, is
-  unclassified and does not count. An assessment's information is read
+  unclassified and does not count, except that reg 61.970 counts an
+  approved session's assessment, in the aircraft its device represented. An assessment's information is read
   with its entry (the kernel's `Record::Assessment`), so the instrument
   proficiency checks, which read a failure's information whether or not
   its entry counts, are given every entry too; one naming no entry of the
@@ -283,7 +284,11 @@ to the trait.
   VFR rating, and reg 61.395(1) is unchanged. Reg 61.970(1) applies as reg
   61.965 does, for the night VFR rating with a title with the aeroplane
   category rating, and reg 61.970(2) for the night VFR rating with the
-  multi-engine aeroplane class rating (the owner, on au-casa#131). The instrument rating
+  multi-engine aeroplane class rating (the owner, on au-casa#131). Reg
+  61.970 counts a session in any approved flight simulation training device
+  as "an approved flight simulator", since a session does not record the
+  device's kind, as reg 61.395(2) does; and reads (2)'s "multi-engine
+  aeroplane" as the multi-engine class, as reg 61.880(2) is read. The instrument rating
   gives a privilege in a category or an approach only with its instrument
   endorsement (reg 61.865), so reg 61.870(3) and reg 61.880 apply for the
   aircraft category and class endorsements held (Part 1 of table 61.890), the

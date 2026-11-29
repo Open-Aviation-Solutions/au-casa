@@ -27,20 +27,26 @@ const REQUIRED: usize = 1;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NightVfrFlightReviewFor {
     /// Subregulation (1): "an aircraft of a particular category, other than a
-    /// multi-engine aeroplane". Only the aeroplane category's is checked
-    /// (the owner, on au-casa#131).
-    Category(AircraftCategory),
-    /// Subregulation (2): "a multi-engine aeroplane".
+    /// multi-engine aeroplane", for the aeroplane category only (the owner,
+    /// on au-casa#131).
+    Aeroplanes,
+    /// Subregulation (2): "a multi-engine aeroplane", read as an aeroplane
+    /// in the multi-engine class, so a centre-line thrust twin, which is in
+    /// the single-engine class (reg 61.020(2)(a)), is (1)'s, as reg
+    /// 61.880(2) is read.
     MultiEngineAeroplanes,
 }
 
-/// Reg 61.970: the holder of a night VFR rating is authorised to pilot an
-/// aeroplane at night under the VFR only if, "within the previous 24
-/// months", "(a) the holder has successfully completed a flight review for
-/// the rating in an aircraft of the same category or an approved flight
-/// simulator for the flight review", or "(b) the holder has passed a flight
-/// test for the rating" in one; and for a multi-engine aeroplane
-/// (subregulation (2)), each "in a multi-engine aeroplane or an approved
+/// Reg 61.970(1): "The holder of a night VFR rating is authorised to pilot
+/// an aircraft of a particular category, other than a multi-engine
+/// aeroplane, at night under the VFR only if: (a) the holder has
+/// successfully completed a flight review for the rating in an aircraft of
+/// the same category or an approved flight simulator for the flight review
+/// within the previous 24 months; or (b) the holder has passed a flight test
+/// for the rating in an aircraft of the same category or an approved flight
+/// simulator for the flight test within the previous 24 months"; only the
+/// aeroplane category is checked. Subregulation (2) asks the same for a
+/// multi-engine aeroplane, each "in a multi-engine aeroplane or an approved
 /// flight simulator". The 24 months are counted back by calendar months, as
 /// reg 61.965(a)'s 6 are.
 ///
@@ -50,7 +56,9 @@ pub(crate) enum NightVfrFlightReviewFor {
 /// approved session in a device that represented, an aircraft of the
 /// category (for subregulation (1)) or a multi-engine aeroplane (for (2)). Its caller
 /// passes only the entries [`Casa::counts`](crate::Casa) lets through, so a
-/// session counts only in an approved flight simulation training device.
+/// session counts only in an approved flight simulation training device: a
+/// session does not record which kind of device it was in, so any approved
+/// one is taken as "an approved flight simulator", as reg 61.395(2)'s is.
 /// Paragraphs (c) to (e), a night VFR endorsement's flight test, an
 /// operator proficiency check that covers night VFR operations and an
 /// operator's training and checking system, are not read (the owner, on
@@ -70,7 +78,7 @@ impl<'a> NightVfrFlightReview<'a> {
         entries: impl IntoIterator<Item = &'a Entry>,
     ) -> Self {
         let in_aircraft = |entry: &Entry| match check_for {
-            NightVfrFlightReviewFor::Category(category) => is_category(entry, category),
+            NightVfrFlightReviewFor::Aeroplanes => is_category(entry, AircraftCategory::Aeroplane),
             NightVfrFlightReviewFor::MultiEngineAeroplanes => {
                 is_class_rating(entry, AircraftClassRating::MultiEngineAeroplane)
             }
@@ -135,8 +143,7 @@ mod tests {
     use CheckPurpose::{NightVfrRating, SingleEngineAeroplaneClassRating as Class};
     use NightVfrFlightReviewFor::MultiEngineAeroplanes;
 
-    const AEROPLANES: NightVfrFlightReviewFor =
-        NightVfrFlightReviewFor::Category(AircraftCategory::Aeroplane);
+    const AEROPLANES: NightVfrFlightReviewFor = NightVfrFlightReviewFor::Aeroplanes;
 
     const REFERENCE: Date = date!(2024 - 09 - 01);
     const ON: Date = date!(2024 - 05 - 24);

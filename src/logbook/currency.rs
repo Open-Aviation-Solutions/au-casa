@@ -115,6 +115,13 @@ const PROFICIENCY_CHECKS: [ProficiencyCheckFor; 7] = [
     ProficiencyCheckFor::MultiEngineHelicopters,
 ];
 
+/// Reg 61.970's flight reviews for the night VFR rating: (1) for
+/// aeroplanes, then (2) for multi-engine aeroplanes.
+const NIGHT_VFR_REVIEWS: [NightVfrFlightReviewFor; 2] = [
+    NightVfrFlightReviewFor::Aeroplanes,
+    NightVfrFlightReviewFor::MultiEngineAeroplanes,
+];
+
 /// The requirements, in the order they are reported. Aeroplane recency
 /// comes first, take-offs before landings for each regulation, then
 /// instrument recency, then the flight reviews and the instrument
@@ -144,8 +151,8 @@ const REQUIREMENTS: [CasaRequirement; 31] = [
     CasaRequirement::SinglePilotIfr,
     CasaRequirement::FlightReview(AircraftClassRating::SingleEngineAeroplane),
     CasaRequirement::FlightReview(AircraftClassRating::MultiEngineAeroplane),
-    CasaRequirement::NightVfrFlightReview(NightVfrFlightReviewFor::Category(CATEGORIES[0])),
-    CasaRequirement::NightVfrFlightReview(NightVfrFlightReviewFor::MultiEngineAeroplanes),
+    CasaRequirement::NightVfrFlightReview(NIGHT_VFR_REVIEWS[0]),
+    CasaRequirement::NightVfrFlightReview(NIGHT_VFR_REVIEWS[1]),
     CasaRequirement::InstrumentProficiencyCheck(PROFICIENCY_CHECKS[0]),
     CasaRequirement::InstrumentProficiencyCheck(PROFICIENCY_CHECKS[1]),
     CasaRequirement::InstrumentProficiencyCheck(PROFICIENCY_CHECKS[2]),
@@ -174,7 +181,7 @@ impl CasaRequirement {
             Self::CourseDeviationIndicator => "61.870(7)",
             Self::SinglePilotIfr => "61.875",
             Self::FlightReview(_) => "61.745",
-            Self::NightVfrFlightReview(NightVfrFlightReviewFor::Category(_)) => "61.970(1)",
+            Self::NightVfrFlightReview(NightVfrFlightReviewFor::Aeroplanes) => "61.970(1)",
             Self::NightVfrFlightReview(NightVfrFlightReviewFor::MultiEngineAeroplanes) => {
                 "61.970(2)"
             }
@@ -202,9 +209,9 @@ impl CasaRequirement {
     fn id(self) -> RequirementId {
         match self {
             Self::FlightReview(class_rating) => self.qualified(class_rating),
-            Self::InstrumentApproachesInCategory(category)
-            | Self::NightVfrFlightReview(NightVfrFlightReviewFor::Category(category)) => {
-                self.qualified(category)
+            Self::InstrumentApproachesInCategory(category) => self.qualified(category),
+            Self::NightVfrFlightReview(NightVfrFlightReviewFor::Aeroplanes) => {
+                self.qualified(AircraftCategory::Aeroplane)
             }
             Self::InstrumentProficiencyCheck(check_for) => match check_for {
                 ProficiencyCheckFor::Category(category) => self.qualified(category),
@@ -275,11 +282,11 @@ impl CasaRequirement {
                 "Flight review for the {} class rating",
                 class_name(class_rating)
             ),
-            Self::NightVfrFlightReview(NightVfrFlightReviewFor::Category(category)) => format!(
-                "Flight review for the night VFR rating, in {} other than a multi-engine \
-                 aeroplane",
-                with_article(&category.to_string())
-            ),
+            Self::NightVfrFlightReview(NightVfrFlightReviewFor::Aeroplanes) => {
+                "Flight review for the night VFR rating, in an aeroplane other than a \
+                 multi-engine aeroplane"
+                    .to_owned()
+            }
             Self::NightVfrFlightReview(NightVfrFlightReviewFor::MultiEngineAeroplanes) => {
                 "Flight review for the night VFR rating, in a multi-engine aeroplane".to_owned()
             }
@@ -356,12 +363,8 @@ impl CasaRequirement {
                  the rating passed, within the previous 24 months, in {} or an approved flight \
                  simulator",
                 match check_for {
-                    NightVfrFlightReviewFor::Category(category) => {
-                        with_article(&category.to_string())
-                    }
-                    NightVfrFlightReviewFor::MultiEngineAeroplanes => {
-                        "a multi-engine aeroplane".to_owned()
-                    }
+                    NightVfrFlightReviewFor::Aeroplanes => "an aeroplane",
+                    NightVfrFlightReviewFor::MultiEngineAeroplanes => "a multi-engine aeroplane",
                 }
             ),
             Self::InstrumentProficiencyCheck(check_for) => {
@@ -608,8 +611,8 @@ impl CasaRequirement {
                     || holds(class_rating_id(AircraftClassRating::MultiEngineAeroplane))
             }
             Self::FlightReview(class) => holds(class_rating_id(class)),
-            Self::NightVfrFlightReview(NightVfrFlightReviewFor::Category(category)) => {
-                holds(NIGHT_VFR_RATING) && holds_pilot_licence_in(held, category)
+            Self::NightVfrFlightReview(NightVfrFlightReviewFor::Aeroplanes) => {
+                holds(NIGHT_VFR_RATING) && holds_pilot_licence_in(held, AircraftCategory::Aeroplane)
             }
             Self::NightVfrFlightReview(NightVfrFlightReviewFor::MultiEngineAeroplanes) => {
                 holds(NIGHT_VFR_RATING)
@@ -784,12 +787,8 @@ pub(super) fn currency(
     let counted = || logbook.entries.iter().filter(|entry| casa.counts(entry));
     let mut single_engine_review = FlightReview::new(as_of, single_engine, counted());
     let mut multi_engine_review = FlightReview::new(as_of, multi_engine, counted());
-    let night_vfr_reviews_for = [
-        NightVfrFlightReviewFor::Category(AircraftCategory::Aeroplane),
-        NightVfrFlightReviewFor::MultiEngineAeroplanes,
-    ];
-    let mut night_vfr_reviews = night_vfr_reviews_for
-        .map(|check_for| NightVfrFlightReview::new(as_of, check_for, counted()));
+    let mut night_vfr_reviews =
+        NIGHT_VFR_REVIEWS.map(|check_for| NightVfrFlightReview::new(as_of, check_for, counted()));
     let mut proficiency_checks = PROFICIENCY_CHECKS.map(|check_for| {
         InstrumentProficiencyCheck::new(as_of, check_for, counted(), &logbook.entries)
     });
@@ -865,7 +864,7 @@ pub(super) fn currency(
             ),
         ])
         .chain(
-            night_vfr_reviews_for
+            NIGHT_VFR_REVIEWS
                 .iter()
                 .zip(&night_vfr_reviews)
                 .map(|(&check_for, check)| {
