@@ -1997,6 +1997,29 @@ fn an_assessment_at_version_2_with_its_new_answers_is_migrated_to_version_4() {
     );
 }
 
+/// A flight test of version 2 or 3 fixed by hand, as the refusal says, with
+/// a purpose for each instrument endorsement it was for, migrates with its
+/// purposes as they are.
+#[test]
+fn an_assessment_with_its_endorsements_replaced_by_hand_is_migrated() {
+    let purposes = json!([
+        {"kind": "operational_rating", "value": "instrument_rating", "answer": "passed"},
+        {"kind": "operational_endorsement", "value": "multi_engine_aeroplane_instrument_endorsement", "answer": "passed"},
+        {"kind": "operational_endorsement", "value": "iap_3d_instrument_endorsement", "answer": "failed"},
+    ]);
+    for version in [2, 3] {
+        let stored =
+            json!({"_version": version, "check_type": "flight_test", "check_purposes": purposes});
+        let expected =
+            json!({"_version": 4, "check_type": "flight_test", "check_purposes": purposes});
+        assert_eq!(
+            assessment_migrated_in("PA44", stored),
+            Ok(Some(expected)),
+            "at version {version}"
+        );
+    }
+}
+
 /// A flight test of version 2 or 3 for any instrument endorsement is to say
 /// which endorsements, each a purpose of its own, and one for a category
 /// rating which pilot licence: only the pilot can say either.
@@ -2040,13 +2063,16 @@ fn an_assessment_without_its_new_answers_needs_them(
             );
             assert!(
                 message.contains(
-                    "one of \"single_engine_aeroplane_instrument_endorsement\", \
+                    "kept in this order: \"single_engine_aeroplane_instrument_endorsement\", \
                      \"multi_engine_aeroplane_instrument_endorsement\", "
                 ),
                 "{message}"
             );
             assert!(
-                message.contains("\"iap_3d_instrument_endorsement\", in that order"),
+                message.contains(
+                    "\"iap_3d_instrument_endorsement\"; or remove it if the test was for no \
+                     instrument endorsement"
+                ),
                 "{message}"
             );
         }
@@ -2059,6 +2085,11 @@ fn an_assessment_at_version_3_that_does_not_read_is_unreadable() {
         json!({"_version": 3, "check_purpose": "instrument rating"}),
         // Version 4 has no key for which instrument endorsement.
         json!({"_version": 3, "instrument_endorsement": "iap_3d_instrument_endorsement"}),
+        // A malformed purpose for any instrument endorsement is not dropped
+        // where purposes do not apply, but refused.
+        json!({"_version": 3, "check_type": "instrument_proficiency_check", "outcome": "passed", "check_purposes": [
+            {"kind": "operational_endorsement", "value": "instrument_endorsement", "answer": "yes", "on": "2024-01-01"}
+        ]}),
         json!({"_version": 3, "check_type": "flight_review", "outcome": "yes"}),
     ] {
         assert!(matches!(

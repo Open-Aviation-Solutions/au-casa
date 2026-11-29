@@ -717,16 +717,19 @@ const ANY_INSTRUMENT_ENDORSEMENT: &str = "instrument_endorsement";
 
 /// Stored information of version 2 or 3 without the purpose
 /// [`ANY_INSTRUMENT_ENDORSEMENT`], which version 4 does not read, and
-/// whether it held it. Purposes left empty without it are no answer, and
-/// purposes that are not a list are left as they are, for the reader to
-/// refuse.
+/// whether it held it. Only a well-formed one is taken out (its kind, its
+/// value and an outcome, with no other key): a malformed one is left, for
+/// the reader to refuse, as are purposes that are not a list. Purposes left
+/// empty without it are no answer.
 fn without_any_instrument_endorsement(
     information: &AuthoritySpecificInformation,
 ) -> (AuthoritySpecificInformation, bool) {
     let is_it = |item: &Value| {
-        item.get("kind").and_then(Value::as_str)
-            == Some(PurposeKind::OperationalEndorsement.as_str())
-            && item.get("value").and_then(Value::as_str) == Some(ANY_INSTRUMENT_ENDORSEMENT)
+        let field = |key| item.get(key).and_then(Value::as_str);
+        item.as_object().is_some_and(|item| item.len() == 3)
+            && field("kind") == Some(PurposeKind::OperationalEndorsement.as_str())
+            && field("value") == Some(ANY_INSTRUMENT_ENDORSEMENT)
+            && field("answer").and_then(CheckOutcome::parse).is_some()
     };
     let mut without = information.value().clone();
     let Some(object) = without.as_object_mut() else {
@@ -744,8 +747,9 @@ fn without_any_instrument_endorsement(
 }
 
 /// What the pilot is to do with a flight test of version 2 or 3 for
-/// [`ANY_INSTRUMENT_ENDORSEMENT`]: replace it with the purpose of each
-/// endorsement the test was for, which only the pilot can say.
+/// [`ANY_INSTRUMENT_ENDORSEMENT`]: replace it with a purpose for each
+/// endorsement the test was for, or remove it if it was for none, which
+/// only the pilot can say.
 fn replace_any_instrument_endorsement() -> String {
     let spellings: Vec<String> = CheckPurpose::ALL
         .into_iter()
@@ -755,8 +759,9 @@ fn replace_any_instrument_endorsement() -> String {
     format!(
         "a flight test is for each instrument endorsement (table 61.890) it was for as a purpose \
          of its own: replace the purpose \"{ANY_INSTRUMENT_ENDORSEMENT}\" under \
-         \"{CHECK_PURPOSES}\" with the purpose of each endorsement the test was for, each with \
-         its outcome, of kind \"{}\" and one of {}, in that order",
+         \"{CHECK_PURPOSES}\" with one for each endorsement the test was for, each with its \
+         outcome, of kind \"{}\" and spelt as table 61.890's items, kept in this order: {}; or \
+         remove it if the test was for no instrument endorsement",
         PurposeKind::OperationalEndorsement.as_str(),
         spellings.join(", ")
     )

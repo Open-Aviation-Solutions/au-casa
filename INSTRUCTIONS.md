@@ -631,8 +631,11 @@ current version, older than every migration kept (version 0 of an entry; any
 version before 2 of an assessment, as none is kept) and not readable
 (information with no version, that is not an object, of version 1 of an
 entry or version 2 or 3 of an assessment that does not read). Version 2 or 3
-of an assessment without an answer version 4 requires is refused as needing
-it (`MigrationRefused::NeedsAnswer`). Version 2 of an
+of an assessment is refused as needing an answer
+(`MigrationRefused::NeedsAnswer`) when it is a flight test whose purposes
+include `instrument_endorsement`, which is to be replaced by a purpose for
+each instrument endorsement the test was for, or when its purposes include
+an aircraft category rating without `licence_level`. Version 2 of an
 entry or version 4 of an assessment gives `Ok(None)` on its version alone, without its answers read (`Ok(None)` is not a
 check of them, which is `problems_for`'s: the owner's decision on
 logbook-shared-kernel#45).
