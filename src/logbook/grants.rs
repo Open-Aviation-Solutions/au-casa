@@ -9,18 +9,18 @@
 //! under.
 
 use logbook_shared_kernel::{
-    Assessment, Classification, Entry, Grant, LicensingAuthority, ProblemKind, Record, TermId,
+    Assessment, Entry, Grant, LicensingAuthority, ProblemKind, Record, TermId,
 };
 
 use super::assessment_information::LicenceLevel;
-use super::currency::CATEGORIES;
 use super::licence_titles::title_of;
 use super::ratings_and_endorsements::{
-    class_rating_id, INSTRUMENT_RATING, NIGHT_VFR_RATING, PRIVATE_INSTRUMENT_RATING,
+    class_rating_id, FLIGHT_EXAMINER_RATING, INSTRUMENT_RATING, NIGHT_VFR_RATING,
+    PRIVATE_INSTRUMENT_RATING,
 };
 use super::{
-    assessment_information, casa, category_id, AssessmentInformation, Casa, CheckOutcome,
-    CheckPurpose, CheckType,
+    assessment_information, casa, guards, AssessmentInformation, Casa, CheckOutcome, CheckPurpose,
+    CheckType,
 };
 use crate::aircraft::{AircraftCategory, AircraftClassRating};
 use crate::licence::FlightCrewLicence;
@@ -28,15 +28,12 @@ use crate::licence::FlightCrewLicence;
 /// The grants of each passed purpose of a flight test, in the order of
 /// [`CheckPurpose::ALL`], each once. None for any other check, for a failed
 /// purpose, or for an assessment with no CASA information, or with
-/// information that `problems_for` refuses. `classification` is what
-/// `classify` gave for the entry's aircraft, read only for a licence's
-/// title, which is for the aircraft's category.
-pub(super) fn grants_from(
-    casa_rules: &Casa,
-    assessment: &Assessment,
-    entry: &Entry,
-    classification: Option<&Classification>,
-) -> Vec<Grant> {
+/// information that `problems_for` refuses: an assessment whose aircraft
+/// can't be placed in a category (reg 61.015) among them, so a test grants
+/// nothing at all, not only its licence's title, when there is no category.
+/// A licence's title is for the category of the entry's aircraft, read as
+/// `problems_for` and the checks read it (`guards::category_of`).
+pub(super) fn grants_from(casa_rules: &Casa, assessment: &Assessment, entry: &Entry) -> Vec<Grant> {
     let record = Record::Assessment { assessment, entry };
     let Some(stored) = record.information_for(&casa()) else {
         return Vec::new();
@@ -51,7 +48,7 @@ pub(super) fn grants_from(
     if information.check_type != Some(CheckType::FlightTest) {
         return Vec::new();
     }
-    let category = classification.and_then(category_in);
+    let category = guards::category_of(entry);
     let mut grants: Vec<Grant> = Vec::new();
     for assessed in &information.check_purposes {
         if assessed.outcome != CheckOutcome::Passed {
@@ -67,8 +64,11 @@ pub(super) fn grants_from(
 }
 
 /// What a passed `purpose` grants; `None` when CASA lists no single title,
-/// rating or endorsement for it. `category` is the category of the flight's
-/// aircraft, for a licence's title.
+/// rating or endorsement for it, and for a category rating without its
+/// `licence_level` or the instrument endorsement without its
+/// `instrument_endorsement`: each is required, but reading the information
+/// to save does not refuse it missing. `category` is the category of the
+/// flight's aircraft, for a licence's title.
 fn grant(
     purpose: CheckPurpose,
     information: &AssessmentInformation,
@@ -103,15 +103,19 @@ fn grant(
         P::InstrumentRating => rating(INSTRUMENT_RATING),
         P::PrivateInstrumentRating => rating(PRIVATE_INSTRUMENT_RATING),
         P::NightVfrRating => rating(NIGHT_VFR_RATING),
+        // Reg 61.010's examiner rating is a flight examiner rating or a
+        // flight engineer examiner rating, and only the first is listed (the
+        // owner, on au-casa#115).
+        P::ExaminerRating => rating(FLIGHT_EXAMINER_RATING),
         // The endorsement `instrument_endorsement` names (table 61.890).
         P::InstrumentEndorsement => information
             .instrument_endorsement
             .and_then(|endorsement| rating(endorsement.id())),
         // Not listed in `ratings_and_endorsements`: no grant until they are.
-        // The instructor and examiner ratings are reg 61.010's umbrella
-        // terms, each for more than one listed rating, so neither names one.
+        // The instructor rating is reg 61.010's term for more than one
+        // listed rating (the flight and simulator instructor ratings), so
+        // it names none.
         P::AerialApplicationRating
-        | P::ExaminerRating
         | P::InstructorRating
         | P::LowLevelRating
         | P::NightVisionImagingSystemRating => None,
@@ -128,30 +132,18 @@ fn licence(level: LicenceLevel) -> FlightCrewLicence {
     }
 }
 
-/// The category of reg 61.015 a classification counts its aircraft as, by
-/// the category's id; `None` for none (a registered sailplane).
-fn category_in(classification: &Classification) -> Option<AircraftCategory> {
-    CATEGORIES.into_iter().find(|category| {
-        classification
-            .counts_as
-            .iter()
-            .any(|term| term.id.as_str() == category_id(*category))
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
 
     use icao_shared_kernel::{LicenceTitle, PrivateOrCommercialCategory};
-    use logbook_shared_kernel::{
-        AuthoritySpecificInformation, EntryParts, LicenceTitleId, Subject,
-    };
+    use logbook_shared_kernel::{AuthoritySpecificInformation, EntryParts, LicenceTitleId};
     use rstest::rstest;
     use serde_json::json;
     use time::macros::date;
 
     use super::*;
+    use crate::logbook::currency::CATEGORIES;
     use crate::logbook::ratings_and_endorsements::InstrumentEndorsement;
     use crate::logbook::test_support::{
         aeroplane, assessed, entry, flight_review, flight_test, flown, unclassified,
@@ -161,25 +153,11 @@ mod tests {
     const ON: time::Date = date!(2026 - 11 - 1);
 
     /// What `Casa::grants_from` gives for an assessment with this
-    /// information in the entry `parts`, passed CASA's own classification
-    /// of its aircraft, as a host does.
+    /// information in the entry `parts`. The classification is not read.
     fn granted(information: AssessmentInformation, parts: EntryParts) -> Vec<Grant> {
         let entry = entry(parts);
-        let classification = classification_of(&entry);
         let assessment = assessed("t", ON, entry.id().as_str(), information);
-        Casa::new().grants_from(&assessment, &entry, classification.as_ref())
-    }
-
-    /// What `classify` gives for the entry's aircraft, as the host passes it.
-    fn classification_of(entry: &Entry) -> Option<Classification> {
-        match entry.subject() {
-            Subject::Flight {
-                description: Some(description),
-                characteristics,
-                ..
-            } => Casa::new().classify(description, characteristics),
-            _ => None,
-        }
+        Casa::new().grants_from(&assessment, &entry, None)
     }
 
     fn passed(purposes: &[CheckPurpose]) -> AssessmentInformation {
@@ -287,29 +265,6 @@ mod tests {
             })),
         );
         assert_eq!(Casa::new().grants_from(&assessment, &entry, None), []);
-    }
-
-    #[test]
-    fn with_no_classification_a_licence_grants_nothing_and_the_rest_are_still_given() {
-        let entry = entry(aeroplane("e", ON));
-        let information = AssessmentInformation {
-            licence_level: Some(LicenceLevel::Private),
-            ..passed(&[
-                CheckPurpose::PrivatePilotLicence,
-                CheckPurpose::HelicopterCategoryRating,
-                CheckPurpose::InstrumentRating,
-            ])
-        };
-        let assessment = assessed("t", ON, "e", information);
-        assert_eq!(
-            Casa::new().grants_from(&assessment, &entry, None),
-            [
-                annex_1(LicenceTitle::Private(
-                    PrivateOrCommercialCategory::Helicopter
-                )),
-                rating(INSTRUMENT_RATING),
-            ]
-        );
     }
 
     #[rstest]
@@ -444,7 +399,6 @@ mod tests {
             granting_nothing,
             [
                 CheckPurpose::AerialApplicationRating,
-                CheckPurpose::ExaminerRating,
                 CheckPurpose::InstructorRating,
                 CheckPurpose::LowLevelRating,
                 CheckPurpose::NightVisionImagingSystemRating,
