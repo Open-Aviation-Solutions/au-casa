@@ -184,7 +184,7 @@ impl InstrumentEndorsement {
     }
 
     /// Its name, as column 1 of table 61.890 gives it.
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::SingleEngineAeroplane => "single-engine aeroplane instrument endorsement",
             Self::MultiEngineAeroplane => "multi-engine aeroplane instrument endorsement",

@@ -4,12 +4,13 @@
 
 //! CASA's authority-specific information on an assessment, as it is stored.
 
-use logbook_shared_kernel::{AuthoritySpecificInformation, Entry, Record};
+use logbook_shared_kernel::{AuthoritySpecificInformation, Entry, MigrationRefused, Record};
 use serde_json::{Map, Value};
 use thiserror::Error;
 
 use super::guards;
 use super::questions;
+use super::ratings_and_endorsements::InstrumentEndorsement;
 use super::stored::{self, Unreadable};
 use crate::aircraft::AircraftClassRating;
 
@@ -45,6 +46,15 @@ pub struct AssessmentInformation {
     /// night VFR rating (regs 61.745(1), 61.970). It applies to a flight
     /// review only. Empty is no answer.
     pub flight_review_ratings: Vec<AssessedPurpose>,
+    /// `instrument_endorsement`: which instrument endorsement (table
+    /// 61.890) a flight test for one was for; it applies only when the
+    /// purposes include the instrument endorsement. One for each flight
+    /// test: a test for two is recorded as two assessments.
+    pub instrument_endorsement: Option<InstrumentEndorsement>,
+    /// `licence_level`: which pilot licence a flight test for an aircraft
+    /// category rating for an existing pilot licence (reg 61.730(3)) was
+    /// for; it applies only when the purposes include a category rating.
+    pub licence_level: Option<LicenceLevel>,
 }
 
 /// The checks that can be recorded against a flight, as regs 61.745(3) and
@@ -170,7 +180,8 @@ pub enum PurposeKind {
     /// rating granted with it is implied (reg 61.155(2)(b)), not listed.
     Licence,
     /// `category_rating`: an aircraft category rating for an existing pilot
-    /// licence (reg 61.730(3)).
+    /// licence (reg 61.730(3)), which licence being `licence_level`'s
+    /// answer.
     CategoryRating,
     /// `class_rating`: an aircraft class rating (reg 61.750).
     ClassRating,
@@ -256,7 +267,8 @@ pub enum CheckPurpose {
     NightVisionImagingSystemRating,
     PrivateInstrumentRating,
     /// "The flight test for an instrument endorsement" (reg 61.880(3)(b)),
-    /// one of the kinds of reg 61.890.
+    /// one of the kinds of reg 61.890, which one being
+    /// `instrument_endorsement`'s answer.
     InstrumentEndorsement,
 }
 
@@ -264,7 +276,7 @@ impl CheckPurpose {
     /// Every purpose, kind by kind in the order of [`PurposeKind::ALL`], and
     /// within a kind in its regulation's order: the order CASA's question
     /// offers them in, and they are stored in. The stored order is part of
-    /// the format (version 2), as the kernel's `Answer::Choices` accepts
+    /// the format, as the kernel's `Answer::Choices` accepts
     /// only that order, so reordering this list is a breaking change to the
     /// format, with a new version and a migration.
     pub const ALL: [Self; 25] = [
@@ -511,6 +523,85 @@ impl CheckPurpose {
     }
 }
 
+/// The stored spelling of an instrument endorsement, as
+/// `instrument_endorsement` stores it: its name in column 1 of table 61.890,
+/// in lower case, joined by `_`.
+pub(crate) fn instrument_endorsement_spelling(endorsement: InstrumentEndorsement) -> &'static str {
+    use InstrumentEndorsement::*;
+    match endorsement {
+        SingleEngineAeroplane => "single_engine_aeroplane_instrument_endorsement",
+        MultiEngineAeroplane => "multi_engine_aeroplane_instrument_endorsement",
+        SingleEngineHelicopter => "single_engine_helicopter_instrument_endorsement",
+        MultiEngineHelicopter => "multi_engine_helicopter_instrument_endorsement",
+        PoweredLiftAircraft => "powered_lift_aircraft_instrument_endorsement",
+        Gyroplane => "gyroplane_instrument_endorsement",
+        Airship => "airship_instrument_endorsement",
+        Iap2D => "iap_2d_instrument_endorsement",
+        Iap3D => "iap_3d_instrument_endorsement",
+    }
+}
+
+/// The instrument endorsement a stored spelling names; `None` for any other.
+fn parse_instrument_endorsement(spelling: &str) -> Option<InstrumentEndorsement> {
+    InstrumentEndorsement::ALL
+        .into_iter()
+        .find(|endorsement| instrument_endorsement_spelling(*endorsement) == spelling)
+}
+
+/// The level of the pilot licence a flight test for an aircraft category
+/// rating was for: a category rating has effect only with the pilot licence
+/// it was granted for (reg 61.725, note 2). The multi-crew pilot licence is
+/// granted in the aeroplane category only, so it has no level here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum LicenceLevel {
+    /// `recreational`.
+    Recreational,
+    /// `private`.
+    Private,
+    /// `commercial`.
+    Commercial,
+    /// `air_transport`.
+    AirTransport,
+}
+
+impl LicenceLevel {
+    /// Every level, in the order CASA's question offers them.
+    pub const ALL: [Self; 4] = [
+        Self::Recreational,
+        Self::Private,
+        Self::Commercial,
+        Self::AirTransport,
+    ];
+
+    /// Its stored spelling, and the name of its pilot licence in reg
+    /// 61.010's words.
+    fn spelling(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Recreational => ("recreational", "recreational pilot licence"),
+            Self::Private => ("private", "private pilot licence"),
+            Self::Commercial => ("commercial", "commercial pilot licence"),
+            Self::AirTransport => ("air_transport", "air transport pilot licence"),
+        }
+    }
+
+    /// Its stored spelling.
+    pub fn as_str(self) -> &'static str {
+        self.spelling().0
+    }
+
+    /// The name of its pilot licence, in reg 61.010's words.
+    pub fn label(self) -> &'static str {
+        self.spelling().1
+    }
+
+    /// The level a stored spelling names; `None` for any other.
+    pub fn parse(spelling: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|level| level.as_str() == spelling)
+    }
+}
+
 /// One purpose of a flight test, with its own outcome: one flight test can
 /// be for more than one grant (regs 61.155(2)(b) and 61.175), and passed
 /// for one and failed for another.
@@ -551,18 +642,114 @@ pub(super) const CHECK_TYPE: &str = "check_type";
 pub(super) const OUTCOME: &str = "outcome";
 pub(super) const CHECK_PURPOSES: &str = "check_purposes";
 pub(super) const FLIGHT_REVIEW_RATINGS: &str = "flight_review_ratings";
+pub(super) const INSTRUMENT_ENDORSEMENT: &str = "instrument_endorsement";
+pub(super) const LICENCE_LEVEL: &str = "licence_level";
 
 /// Every key of the format, in the order
-/// [`AssessmentInformation::to_information`] writes them.
-const KEYS: [&str; 4] = [CHECK_TYPE, OUTCOME, CHECK_PURPOSES, FLIGHT_REVIEW_RATINGS];
+/// [`AssessmentInformation::to_information`] writes them. Version 3 is read
+/// with them too: it had no `instrument_endorsement` nor `licence_level`,
+/// but the pilot adds either by hand to information still of version 3, as
+/// [`MigrationRefused::NeedsAnswer`] says, for the migration to read there.
+const KEYS: [&str; 6] = [
+    CHECK_TYPE,
+    OUTCOME,
+    CHECK_PURPOSES,
+    FLIGHT_REVIEW_RATINGS,
+    INSTRUMENT_ENDORSEMENT,
+    LICENCE_LEVEL,
+];
 
-/// The keys of version 2, which had no `flight_review_ratings`: a flight
-/// review's `outcome` was its own.
-const VERSION_2_KEYS: [&str; 3] = [CHECK_TYPE, OUTCOME, CHECK_PURPOSES];
+/// The keys version 2 is read with. It had no `flight_review_ratings`: a
+/// flight review's `outcome` was its own. It is read with the keys version 4
+/// added, as version 3 is, for an answer the pilot adds by hand to
+/// information still of version 2.
+const VERSION_2_KEYS: [&str; 5] = [
+    CHECK_TYPE,
+    OUTCOME,
+    CHECK_PURPOSES,
+    INSTRUMENT_ENDORSEMENT,
+    LICENCE_LEVEL,
+];
+
+/// The keys version 4 added, with what each says to add to a purpose that
+/// stored information of an older version holds without it.
+const ADDED_IN_VERSION_4: [(&str, &str); 2] = [
+    (
+        INSTRUMENT_ENDORSEMENT,
+        "a flight test for the instrument endorsement must say which instrument endorsement \
+         (table 61.890) it was for",
+    ),
+    (
+        LICENCE_LEVEL,
+        "a flight test for an aircraft category rating must say which pilot licence (reg \
+         61.730(3)) it was for",
+    ),
+];
+
+// The migration from version 3 reads it with this version's reader: a new
+// version writes a migration of its own.
+const _: () = assert!(AssessmentInformation::VERSION == 4);
+
+/// Rewrite one assessment's stored information of version 3 as version 4,
+/// for [`LicensingAuthority::migrate_information`](logbook_shared_kernel::LicensingAuthority::migrate_information):
+/// restamped as version 4. Version 4 adds `instrument_endorsement` and
+/// `licence_level`, each required where it applies, which nothing can say
+/// for the pilot, so information whose purposes include the instrument
+/// endorsement, or an aircraft category rating, without its answer is
+/// refused as needing it ([`MigrationRefused::NeedsAnswer`]), saying which
+/// answer to add under which key. Each answer of version 3 is read as
+/// version 4 reads it, as it means the same, and so is an answer to either
+/// new question that the pilot added by hand to information still of
+/// version 3 (or of version 2, which [`migrate_from_version_2`] keeps). Every
+/// answer is kept, but an answer to either new question where it does not
+/// apply, which is dropped.
+pub(super) fn migrate_from_version_3(
+    record: Record,
+    information: &AuthoritySpecificInformation,
+) -> Result<AuthoritySpecificInformation, MigrationRefused> {
+    stored::answers(information, 3, &KEYS, true)
+        .and_then(AssessmentInformation::from_answers)
+        .map_err(|unreadable| {
+            MigrationRefused::Unreadable(format!(
+                "CASA's information on an assessment of version 3 does not read: {}",
+                AssessmentInformationError::from_unreadable(unreadable)
+            ))
+        })?;
+    let unanswered: Vec<String> = questions::ASSESSMENT
+        .required_unanswered_for(record, Some(information))
+        .into_iter()
+        .filter_map(|question| {
+            ADDED_IN_VERSION_4
+                .iter()
+                .find(|(key, _)| *key == question.key)
+        })
+        .map(|(key, why)| format!("{why}: add the answer under \"{key}\""))
+        .collect();
+    if !unanswered.is_empty() {
+        return Err(MigrationRefused::NeedsAnswer(format!(
+            "CASA's information on an assessment can't be brought up to version 4, which asks \
+             more of it: {}",
+            unanswered.join("; ")
+        )));
+    }
+    let applicable = applicable(information, record);
+    let mut migrated = information.clone().into_value();
+    let object = migrated
+        .as_object_mut()
+        .expect("information that reads is a JSON object");
+    for (key, _) in ADDED_IN_VERSION_4 {
+        if applicable.value().get(key).is_none() {
+            object.remove(key);
+        }
+    }
+    let mut migrated = AuthoritySpecificInformation::new(migrated);
+    questions::ASSESSMENT.stamp(&mut migrated);
+    Ok(migrated)
+}
 
 impl AssessmentInformation {
     /// The version of this format.
-    pub const VERSION: u32 = 3;
+    pub const VERSION: u32 = 4;
 
     /// Read stored information, which carries its version: it must be
     /// [`Self::VERSION`]. A key that is not this format's, or a spelling
@@ -616,6 +803,12 @@ impl AssessmentInformation {
             outcome: choice(answers, OUTCOME, CheckOutcome::parse)?,
             check_purposes: purposes(CHECK_PURPOSES, &CheckPurpose::ALL)?,
             flight_review_ratings: purposes(FLIGHT_REVIEW_RATINGS, &CheckPurpose::REVIEWED)?,
+            instrument_endorsement: choice(
+                answers,
+                INSTRUMENT_ENDORSEMENT,
+                parse_instrument_endorsement,
+            )?,
+            licence_level: choice(answers, LICENCE_LEVEL, LicenceLevel::parse)?,
         })
     }
 
@@ -634,6 +827,9 @@ impl AssessmentInformation {
             self.outcome.map(|outcome| outcome.as_str().into()),
             stored_purposes(&self.check_purposes),
             stored_purposes(&self.flight_review_ratings),
+            self.instrument_endorsement
+                .map(|endorsement| instrument_endorsement_spelling(endorsement).into()),
+            self.licence_level.map(|level| level.as_str().into()),
         ];
         stored::information(KEYS.into_iter().zip(values))
     }
@@ -670,9 +866,10 @@ pub(crate) enum AssessmentMigrationError {
 }
 
 /// CASA's stored information on an assessment of version 2, rewritten as
-/// version 3, for
-/// [`LicensingAuthority::migrate_information`](logbook_shared_kernel::LicensingAuthority::migrate_information);
-/// `entry` is the entry the assessment names. Version 3 asks what a flight
+/// version 3, the first step of
+/// [`LicensingAuthority::migrate_information`](logbook_shared_kernel::LicensingAuthority::migrate_information)'s
+/// from version 2, which then takes it to version 4
+/// ([`migrate_from_version_3`]); `entry` is the entry the assessment names. Version 3 asks what a flight
 /// review was for, as a flight test's purposes are asked, each rating with
 /// its outcome, and a flight review has no outcome of its own. So a flight
 /// review's outcome is moved to the class rating of its entry's aircraft
@@ -681,7 +878,8 @@ pub(crate) enum AssessmentMigrationError {
 /// otherwise. One with no outcome, or whose aircraft is in no class, is
 /// given no ratings, for the pilot to answer, and counts for nothing until
 /// then. `entry` must be the real entry, since its aircraft's class is read.
-/// Every other answer, and every other check, is kept as it was.
+/// Every other answer, and every other check, is kept as it was, an answer
+/// to a question version 4 added among them.
 pub(super) fn migrate_from_version_2(
     information: &AuthoritySpecificInformation,
     entry: &Entry,
@@ -710,9 +908,11 @@ pub(super) fn migrate_from_version_2(
             );
         }
     }
-    let mut migrated = AuthoritySpecificInformation::new(migrated);
-    questions::ASSESSMENT.stamp(&mut migrated);
-    Ok(migrated)
+    object.insert(
+        AuthoritySpecificInformation::VERSION_KEY.to_owned(),
+        3.into(),
+    );
+    Ok(AuthoritySpecificInformation::new(migrated))
 }
 
 /// The choice under `key`, read by `parse`, which gives `None` for a

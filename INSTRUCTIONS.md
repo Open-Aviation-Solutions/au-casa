@@ -74,7 +74,15 @@ answers one such question:
   format; for a flight review, which has no outcome of its own either since
   version 3, the ratings it was for (`flight_review_ratings`, au-casa#131),
   stored as the purposes are, of `CheckPurpose::REVIEWED`: the class ratings
-  and the night VFR rating, others added when needed; the checks read an assessment without the answers to questions
+  and the night VFR rating, others added when needed; and, from version 4
+  (au-casa#123), for a flight test whose purposes include the instrument
+  endorsement, which one of table 61.890 it was for
+  (`instrument_endorsement`, one for each test: a test for two is recorded
+  as two assessments), and for one whose purposes include an aircraft
+  category rating, which pilot licence it was for (`licence_level`, reg
+  61.730(3): `recreational`, `private`, `commercial` or `air_transport`),
+  each a question of its own after the purposes, required, applying through
+  the kernel's `Condition::Chosen`; the checks read an assessment without the answers to questions
   that do not apply to it, as an entry; au-casa#60), two
   stored formats whose every key and spelling is mapped by hand, with no
   derived serde, each under a version of its own (the kernel's reserved key
@@ -377,9 +385,10 @@ to the trait.
     navigation system of a kind the holder has never used: entries do not
     record the navigation system, and it is a once-in-a-career condition;
   - reg 61.900(2)(a), the flight test for the IAP 3D instrument endorsement
-    within 12 months: which endorsement a flight test was for is not
-    recorded (au-casa#123 would record it), and (b)(ii) already counts a
-    passed flight test whose flight had a 3D approach, for 15 months.
+    within 12 months: which endorsement a flight test was for is recorded
+    from version 4 of the information on an assessment (au-casa#123), but
+    not yet read by the check, and (b)(ii) already counts a passed flight
+    test whose flight had a 3D approach, for 15 months.
 - **Testing:** each check's unit tests assert its boundaries (the window's
   edge and the expiry, the category guard where it has one, an entry dated after the
   reference date), with entries built by `logbook::test_support` from the
@@ -595,12 +604,14 @@ entry and for an assessment, and refuses by the kernel's kinds: newer than the
 current version, older than every migration kept (version 0 of an entry; any
 version before 2 of an assessment, as none is kept) and not readable
 (information with no version, that is not an object, of version 1 of an
-entry or version 2 of an assessment that does not read). Version 2 of an
-entry or version 3 of an assessment gives `Ok(None)` on its version alone, without its answers read (`Ok(None)` is not a
+entry or version 2 or 3 of an assessment that does not read). Version 2 or 3
+of an assessment without an answer version 4 requires is refused as needing
+it (`MigrationRefused::NeedsAnswer`). Version 2 of an
+entry or version 4 of an assessment gives `Ok(None)` on its version alone, without its answers read (`Ok(None)` is not a
 check of them, which is `problems_for`'s: the owner's decision on
 logbook-shared-kernel#45).
 
-The migration so far is `entry_information::migrate_from_version_1`
+The migrations so far are `entry_information::migrate_from_version_1`
 (au-casa#86, public in 0.10.0 to 0.11.1 as
 `logbook::migrate_entry_information_from_version_1`, crate-private from
 0.12.0, as `migrate_information` supersedes it), from version 1 of the information on an entry to
@@ -616,7 +627,21 @@ with no outcome, or whose aircraft is in no class, is restamped with no
 ratings, for the pilot to answer, and counts for nothing until then, as
 nothing else is guessed. Every other answer and check is kept. An
 assessment's migration reads the real entry it names, so the host passes
-that entry, not a stand-in. An earlier one, `AssessmentInformation::migrate_from_version_1`
+that entry, not a stand-in. `assessment_information::migrate_from_version_3`
+(au-casa#123) rewrites it from version 3 to version 4, which added
+`instrument_endorsement` and `licence_level`: it restamps the version and
+keeps every answer but an answer to either new question where it does not
+apply, and refuses information whose purposes include the instrument
+endorsement or an aircraft category rating without its new answer, as only
+the pilot can say (the owner's decision on au-casa#123). Version 2 goes
+through version 3 to version 4, one step after the other. The refusal is the
+kernel's `MigrationRefused::NeedsAnswer` (logbook-shared-kernel 0.15.0), whose
+message says which answer to add, under which key; the pilot adds it to the
+stored information as it stands, still at its old version, so versions 2
+and 3 are read with the keys version 4 added, and the answer is kept on the
+way. pilot-logbook cannot yet rewrite a migrated assessment's information,
+so it cannot take up a release with this migration until
+Open-Aviation-Solutions/pilot-logbook#299 is done. An earlier one, `AssessmentInformation::migrate_from_version_1`
 (run by pilot-logbook#206's `make migrate-assessment-purposes`), was removed
 in 0.7.0: it was written over the typed reader, which is no longer public, and
 the data repository was past it. It is in the history before 0.7.0.

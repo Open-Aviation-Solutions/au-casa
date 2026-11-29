@@ -416,8 +416,7 @@ mod tests {
             AssessmentInformation {
                 check_type: Some(check_type),
                 outcome: Some(outcome),
-                check_purposes: Vec::new(),
-                flight_review_ratings: Vec::new(),
+                ..AssessmentInformation::default()
             }
         };
         assessed(id, on, "1", information)
@@ -870,8 +869,7 @@ mod tests {
         let information = AssessmentInformation {
             check_type: Some(CheckType::InstrumentProficiencyCheck),
             outcome: Some(outcome),
-            check_purposes: Vec::new(),
-            flight_review_ratings: Vec::new(),
+            ..AssessmentInformation::default()
         };
         assessed(id, on, &flight.to_string(), information)
     }

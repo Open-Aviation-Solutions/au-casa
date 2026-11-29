@@ -12,11 +12,15 @@ use logbook_shared_kernel::{
     Answer, Choice, ChoiceGroup, ChoiceKind, ChoicesLabels, Condition, Question, Questions,
 };
 
-use super::assessment_information::{CHECK_PURPOSES, CHECK_TYPE, FLIGHT_REVIEW_RATINGS, OUTCOME};
+use super::assessment_information::{
+    instrument_endorsement_spelling, LicenceLevel, CHECK_PURPOSES, CHECK_TYPE,
+    FLIGHT_REVIEW_RATINGS, INSTRUMENT_ENDORSEMENT, LICENCE_LEVEL, OUTCOME,
+};
 use super::entry_information::{
     APPROVED_FSTD, AZIMUTH_GUIDANCE_OPERATION, COURSE_DEVIATION_INDICATOR_OPERATION,
     CROSS_COUNTRY_FLIGHT, DME_OR_GNSS_ARRIVALS, RECEIVING_FLIGHT_TRAINING, ROUTE,
 };
+use super::ratings_and_endorsements::InstrumentEndorsement;
 use super::{
     AssessmentInformation, CheckOutcome, CheckPurpose, CheckType, EntryInformation, PurposeKind,
     SupervisionRoute,
@@ -152,9 +156,11 @@ fn guidance_applies() -> Condition {
 
 /// The questions about an assessment: the check, then its outcome or, for a
 /// flight test, its purposes, and for a flight review, the ratings it was
-/// for, each with its own outcome, since neither has an outcome of its own.
-/// Each is required where it applies, as pilot-logbook requires the check
-/// and its outcome, a flight test must have its purposes and a flight
+/// for, each with its own outcome, since neither has an outcome of its own;
+/// then, for a flight test for the instrument endorsement, which one it was
+/// for, and for one for an aircraft category rating, which pilot licence it
+/// was for. Each is required where it applies, as pilot-logbook requires the
+/// check and its outcome, a flight test must have its purposes and a flight
 /// review its ratings.
 fn for_assessment() -> Questions {
     use CheckType::*;
@@ -293,10 +299,64 @@ fn for_assessment() -> Questions {
             applies_when: Some(is(FlightReview)),
             required: true,
         },
+        Question {
+            key: INSTRUMENT_ENDORSEMENT,
+            label: "Which instrument endorsement was the flight test for?".into(),
+            regulation: "61.890",
+            answer: Answer::Choice(
+                InstrumentEndorsement::ALL
+                    .into_iter()
+                    .zip(TABLE_61_890_ITEMS)
+                    .map(|(endorsement, item)| {
+                        choice(
+                            instrument_endorsement_spelling(endorsement),
+                            endorsement.name(),
+                            item,
+                        )
+                    })
+                    .collect(),
+            ),
+            applies_when: Some(Condition::Chosen {
+                key: CHECK_PURPOSES,
+                kind: PurposeKind::OperationalEndorsement.as_str(),
+                value: Some(CheckPurpose::InstrumentEndorsement.as_str()),
+            }),
+            required: true,
+        },
+        Question {
+            key: LICENCE_LEVEL,
+            label: "Which pilot licence was the aircraft category rating for?".into(),
+            regulation: "61.730(3)",
+            answer: Answer::Choice(
+                LicenceLevel::ALL
+                    .map(|level| choice(level.as_str(), level.label(), "61.010"))
+                    .into(),
+            ),
+            applies_when: Some(Condition::Chosen {
+                key: CHECK_PURPOSES,
+                kind: PurposeKind::CategoryRating.as_str(),
+                value: None,
+            }),
+            required: true,
+        },
     ];
     Questions::new(AssessmentInformation::VERSION, questions)
         .expect("no question holds a Condition::Holds")
 }
+
+/// The items of table 61.890, one for each instrument endorsement, in
+/// [`InstrumentEndorsement::ALL`]'s order, which is the table's.
+const TABLE_61_890_ITEMS: [&str; 9] = [
+    "Table 61.890, item 1",
+    "Table 61.890, item 2",
+    "Table 61.890, item 3",
+    "Table 61.890, item 4",
+    "Table 61.890, item 5",
+    "Table 61.890, item 6",
+    "Table 61.890, item 7",
+    "Table 61.890, item 8",
+    "Table 61.890, item 9",
+];
 
 fn route(route: SupervisionRoute, label: &str, regulation: &'static str) -> Choice {
     Choice {
@@ -333,7 +393,9 @@ mod tests {
     /// adds later reads none here until it is matched.
     fn keys_read(condition: &Condition) -> Vec<&'static str> {
         match condition {
-            Condition::Answer { key, .. } | Condition::CountAtLeast { key, .. } => vec![key],
+            Condition::Answer { key, .. }
+            | Condition::CountAtLeast { key, .. }
+            | Condition::Chosen { key, .. } => vec![key],
             Condition::All(conditions) | Condition::Any(conditions) => {
                 conditions.iter().flat_map(keys_read).collect()
             }
