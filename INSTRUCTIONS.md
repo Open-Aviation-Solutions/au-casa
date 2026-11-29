@@ -125,7 +125,27 @@ answers one such question:
   member, which apply together) and its kind (`requirements`; see "Currency
   checks"), which of them apply to what a pilot holds (`requirements_for`), the
   privileges of what is held, each part with the requirements it rests on
-  (`privileges_for`, in `logbook::privileges`; see "Privileges"), the
+  (`privileges_for`, in `logbook::privileges`; see "Privileges"), what a
+  passed flight test granted (`grants_from`, in `logbook::grants`,
+  au-casa#115: each passed purpose's title, rating or endorsement, by the
+  ids `licence_titles` and `ratings_and_endorsements` list it under; a
+  licence's title is in the category of the entry's aircraft, read as
+  `problems_for` reads it (`guards::category_of`, not the `classification`
+  passed), a category rating's (reg 61.730(3)) is `licence_level`'s licence
+  in the category the purpose names, the instrument endorsement's is the one
+  `instrument_endorsement` names, and the examiner rating's is the flight
+  examiner rating, the only one of reg 61.010's two listed (the owner, on
+  au-casa#115); nothing for a purpose CASA lists no single id for (the
+  instructor rating covers the flight and simulator instructor ratings), for
+  one missing its required answer, nor for an assessment `problems_for`
+  refuses, which includes one whose aircraft can't be placed in a category,
+  so such a test grants nothing at all; the purposes are matched
+  exhaustively, so a new one does not compile until it says what it grants,
+  and a test holds every grant to the two lists. The grants alone can leave
+  a licence `licence_problems` refuses: a passed instrument rating test
+  grants at most the one instrument endorsement recorded, where reg
+  61.885(1)(b) needs one of each Part of table 61.890, and that refusal tells
+  the pilot what is missing, as the owner decided on au-casa#115), the
   pilot's currency against them (`currency`), and CASA's own totals
   (`totals`, over the entries that count, each with a stable id and the
   total it is part of, the classes of aeroplane under aeroplane time; solo

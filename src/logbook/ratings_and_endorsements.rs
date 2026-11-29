@@ -104,7 +104,7 @@ const CLASSES: [AircraftClassRating; 6] = [
 /// instrument rating (reg 61.910) and the night VFR rating (reg 61.955).
 const OPERATIONAL_RATINGS: [(&str, &str); 3] = [
     (INSTRUMENT_RATING, "instrument rating"),
-    ("private-instrument-rating", "private instrument rating"),
+    (PRIVATE_INSTRUMENT_RATING, "private instrument rating"),
     (NIGHT_VFR_RATING, "night VFR rating"),
 ];
 
@@ -131,6 +131,9 @@ pub(crate) const FLIGHT_EXAMINER_RATING: &str = "flight-examiner-rating";
 
 /// The instrument rating's id.
 pub(crate) const INSTRUMENT_RATING: &str = "instrument-rating";
+
+/// The private instrument rating's id.
+pub(crate) const PRIVATE_INSTRUMENT_RATING: &str = "private-instrument-rating";
 
 /// The night VFR rating's id.
 pub(crate) const NIGHT_VFR_RATING: &str = "night-vfr-rating";

@@ -27,6 +27,7 @@
 mod assessment_information;
 mod currency;
 mod entry_information;
+mod grants;
 mod guards;
 mod licence_titles;
 mod privileges;
@@ -50,7 +51,7 @@ use icao_shared_kernel::MinimumAges;
 use logbook_shared_kernel::{
     AircraftCharacteristic, AircraftDescription, Assessment, AuthorityId,
     AuthoritySpecificInformation, AuthorityTotal, Classification, Condition, CurrencyResult,
-    DateRange, Entry, EntryField, LicenceProblem, LicenceTitleId, LicenceTitleTerm,
+    DateRange, Entry, EntryField, Grant, LicenceProblem, LicenceTitleId, LicenceTitleTerm,
     LicensingAuthority, Logbook, MigrationRefused, Privilege, Problem, ProblemAt, ProblemKind,
     Questions, Record, Requirement, RequirementId, Subject, Term, TermId,
 };
@@ -244,6 +245,46 @@ impl LicensingAuthority for Casa {
         ratings_and_endorsements: &[TermId],
     ) -> Vec<LicenceProblem> {
         ratings_and_endorsements::licence_problems(titles, ratings_and_endorsements)
+    }
+
+    /// For a flight test, each purpose passed gives its grant, in the order
+    /// of the purposes, each once: a pilot licence, its title for the
+    /// category of the flight's aircraft, as `licence_titles` lists it
+    /// (`private-aeroplane`); an aircraft category rating for an existing
+    /// pilot licence (reg 61.730(3)), the title of the licence
+    /// `licence_level` names in the category the purpose names, whatever the
+    /// aircraft's (the owner, on au-casa#115); an aircraft class rating, its
+    /// rating; the instrument rating, the private instrument rating, the
+    /// night VFR rating and the examiner rating, their ratings (the
+    /// examiner rating's being the flight examiner rating, the only one of
+    /// reg 61.010's two listed, the owner on au-casa#115); and the
+    /// instrument endorsement, the one `instrument_endorsement` names (table
+    /// 61.890). Nothing where CASA lists no such title (a multi-crew pilot
+    /// licence in a helicopter), for the other operational ratings (not
+    /// listed yet, and the instructor rating is reg 61.010's term for more
+    /// than one listed rating, so it names none), for a category rating or
+    /// instrument endorsement whose required answer is missing, for a failed
+    /// purpose or any other check, or for an assessment whose information
+    /// `problems_for` refuses or that has none.
+    ///
+    /// The aircraft's category is read from the entry, as `problems_for`
+    /// reads it, and `classification` is not read. `problems_for` refuses an
+    /// assessment whose aircraft can't be placed in a category (reg 61.015),
+    /// so such a test grants nothing at all, not only its licence's title.
+    ///
+    /// The grants alone can leave a licence that `licence_problems` refuses:
+    /// a passed instrument rating test grants the rating and at most the one
+    /// instrument endorsement recorded, where reg 61.885(1)(b) needs one of
+    /// Part 1 and one of Part 2 of table 61.890 with it. That refusal tells
+    /// the pilot which is missing (the owner, on au-casa#115).
+    fn grants_from(
+        &self,
+        assessment: &Assessment,
+        entry: &Entry,
+        classification: Option<&Classification>,
+    ) -> Vec<Grant> {
+        let _ = classification;
+        grants::grants_from(self, assessment, entry)
     }
 
     /// Annex 1's, as CASA's are the same (regs 61.515(1), 61.580(1),
