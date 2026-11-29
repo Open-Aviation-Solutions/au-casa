@@ -27,6 +27,7 @@
 mod assessment_information;
 mod currency;
 mod entry_information;
+mod grants;
 mod guards;
 mod licence_titles;
 mod privileges;
@@ -50,7 +51,7 @@ use icao_shared_kernel::MinimumAges;
 use logbook_shared_kernel::{
     AircraftCharacteristic, AircraftDescription, Assessment, AuthorityId,
     AuthoritySpecificInformation, AuthorityTotal, Classification, Condition, CurrencyResult,
-    DateRange, Entry, EntryField, LicenceProblem, LicenceTitleId, LicenceTitleTerm,
+    DateRange, Entry, EntryField, Grant, LicenceProblem, LicenceTitleId, LicenceTitleTerm,
     LicensingAuthority, Logbook, MigrationRefused, Privilege, Problem, ProblemAt, ProblemKind,
     Questions, Record, Requirement, RequirementId, Subject, Term, TermId,
 };
@@ -244,6 +245,31 @@ impl LicensingAuthority for Casa {
         ratings_and_endorsements: &[TermId],
     ) -> Vec<LicenceProblem> {
         ratings_and_endorsements::licence_problems(titles, ratings_and_endorsements)
+    }
+
+    /// For a flight test, each purpose passed gives its grant, in the order
+    /// of the purposes, each once: a pilot licence, its title for the
+    /// category of the flight's aircraft (`classification`), as
+    /// `licence_titles` lists it (`private-aeroplane`); an aircraft category
+    /// rating for an existing pilot licence (reg 61.730(3)), the title of the
+    /// licence `licence_level` names in the category the purpose names,
+    /// whatever the aircraft's (the owner, on au-casa#115); an aircraft class
+    /// rating, its rating; the instrument rating, the private instrument
+    /// rating and the night VFR rating, their ratings; and the instrument
+    /// endorsement, the one `instrument_endorsement` names (table 61.890).
+    /// Nothing where CASA lists no such title (a multi-crew pilot licence in
+    /// a helicopter), for the other operational ratings (not listed yet, and
+    /// the instructor and examiner ratings are reg 61.010's terms for more
+    /// than one listed rating, so neither names one), for a licence with no
+    /// classification, for a failed purpose or any other check, or for an
+    /// assessment whose information `problems_for` refuses or that has none.
+    fn grants_from(
+        &self,
+        assessment: &Assessment,
+        entry: &Entry,
+        classification: Option<&Classification>,
+    ) -> Vec<Grant> {
+        grants::grants_from(self, assessment, entry, classification)
     }
 
     /// Annex 1's, as CASA's are the same (regs 61.515(1), 61.580(1),

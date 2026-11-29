@@ -88,6 +88,19 @@ fn titles_with_part61_terms() -> Vec<(LicenceTitleId, Part61Term)> {
     annex_1.chain(national).collect()
 }
 
+/// The title of `licence` with the category rating for `category`, by its
+/// id in [`licence_titles`]; `None` when CASA issues no such title (a
+/// recreational pilot licence for a powered-lift aircraft, say).
+pub(crate) fn title_of(
+    licence: FlightCrewLicence,
+    category: AircraftCategory,
+) -> Option<LicenceTitleId> {
+    titles_with_part61_terms()
+        .into_iter()
+        .find(|(_, part61)| part61.licence == licence && part61.category_rating == Some(category))
+        .map(|(id, _)| id)
+}
+
 /// The ids `titles` are held under with the ratings and endorsements, as
 /// `requirements_for` reads them: each title's term id.
 pub(crate) fn held_term_ids(titles: &[LicenceTitleId]) -> Vec<TermId> {
