@@ -88,6 +88,35 @@ impl<'a> FlightReview<'a> {
     }
 }
 
+/// The result of the flight review requirement for flying single-engine
+/// aeroplanes (regs 61.375(4) and 61.745): the single-engine class
+/// rating's review, or the multi-engine class rating's, since the
+/// multi-engine class rating is an appropriate class rating for an aeroplane
+/// in the single-engine class (reg 61.375(4)(b)). It is current through the
+/// later of the two, each worked out on its own, since each is a review for
+/// its own rating (reg 61.745(1A)(b) renews a review "for the rating"); the
+/// reviews found are both's.
+pub(crate) fn either(
+    single_engine: CurrencyResult,
+    multi_engine: CurrencyResult,
+) -> CurrencyResult {
+    let later = |a: Option<Expiry>, b: Option<Expiry>| match (a, b) {
+        (Some(Expiry::Never), _) | (_, Some(Expiry::Never)) => Some(Expiry::Never),
+        (Some(Expiry::On(a)), Some(Expiry::On(b))) => Some(Expiry::On(a.max(b))),
+        (a, None) => a,
+        (None, b) => b,
+    };
+    let mut qualifying_assessments = single_engine.qualifying_assessments;
+    qualifying_assessments.extend(multi_engine.qualifying_assessments);
+    qualifying_assessments.sort();
+    CurrencyResult {
+        expiry: later(single_engine.expiry, multi_engine.expiry),
+        found: single_engine.found + multi_engine.found,
+        qualifying_assessments,
+        ..single_engine
+    }
+}
+
 /// The latest day a review can have been completed on and not be valid on
 /// `reference`, as one that renews nothing: the last day of the 25th month
 /// before `reference`'s, since one completed in the 24th month before it is
@@ -381,6 +410,48 @@ mod tests {
             renewed(date!(2026 - 06 - 01)),
             Some(Expiry::On(date!(2028 - 06 - 30)))
         );
+    }
+
+    /// The requirement for single-engine aeroplanes is current through the
+    /// later of the single-engine and multi-engine reviews.
+    #[test]
+    fn either_is_current_through_the_later_review() {
+        let one = |on, entry_id: &str| {
+            let entries = [entry(aeroplane("s", ON)), entry(flown("m", ON, "PA44"))];
+            let mut check =
+                FlightReview::new(REFERENCE, if entry_id == "s" { Sea } else { Mea }, &entries);
+            check.accept_assessment(&assessed(
+                entry_id,
+                on,
+                entry_id,
+                AssessmentInformation {
+                    check_type: Some(CheckType::FlightReview),
+                    outcome: Some(CheckOutcome::Passed),
+                    check_purposes: Vec::new(),
+                },
+            ));
+            check.result()
+        };
+        let lapsed = one(date!(2021 - 01 - 10), "s");
+        let valid = one(ON, "m");
+        assert!(!lapsed.is_current());
+        for r in [
+            either(lapsed.clone(), valid.clone()),
+            either(valid.clone(), lapsed.clone()),
+        ] {
+            assert!(r.is_current());
+            assert_eq!(r.current_through(), Some(Expiry::On(date!(2026 - 05 - 31))));
+            assert_eq!(r.found, 1);
+            assert_eq!(r.qualifying_assessments, [AssessmentId::new("m")]);
+        }
+        let neither = either(
+            one(date!(2021 - 01 - 10), "s"),
+            one(date!(2021 - 02 - 10), "m"),
+        );
+        assert!(!neither.is_current());
+        assert_eq!(neither.expiry, Some(Expiry::On(date!(2023 - 03 - 01))));
+        assert_eq!(neither.found, 0);
+        assert_eq!(either(one(ON, "s"), one(ON, "m")).found, 2);
     }
 
     #[test]

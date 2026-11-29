@@ -283,8 +283,14 @@ to the trait.
   61.905(1)(a)), and the IAP 3D instrument endorsement the IAP 2D one (item
   9 of table 61.890), so an endorsement recorded alone does not give only
   some of its rows. A flight review applies for its
-  class rating. A test holds each to what it applies to, and every
-  requirement to some holder.
+  class rating, except that the single-engine aeroplane one ("Flight review
+  for single-engine aeroplanes", id kept) applies to the holder of either
+  aeroplane class rating and is current through the later of the single-engine
+  and multi-engine reviews (regs 61.375(4), 61.745; au-casa#133). Left out:
+  aircraft in the single-engine class that need a flight review of their own
+  (reg 61.747), and type-rated aircraft whose review counts for the class
+  (regs 61.745(3)(d), 61.061). A test holds each to what it applies to, and
+  every requirement to some holder.
 - **A requirement is shown in CASA's words** (au-casa#96), so that a host
   holds no wording or grouping keyed by CASA's ids. Its `description` says
   what meets it; the texts were pilot-logbook's `REQUIREMENT_WORDING`,
