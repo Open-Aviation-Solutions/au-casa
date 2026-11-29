@@ -4,7 +4,9 @@
 
 //! CASA's authority-specific information on an assessment, as it is stored.
 
-use logbook_shared_kernel::{AuthoritySpecificInformation, Entry, MigrationRefused, Record};
+use logbook_shared_kernel::{
+    Answer, AuthoritySpecificInformation, Entry, MigrationRefused, Record,
+};
 use serde_json::{Map, Value};
 use thiserror::Error;
 
@@ -722,8 +724,19 @@ pub(super) fn migrate_from_version_3(
             ADDED_IN_VERSION_4
                 .iter()
                 .find(|(key, _)| *key == question.key)
+                .map(|(key, why)| (question, key, why))
         })
-        .map(|(key, why)| format!("{why}: add the answer under \"{key}\""))
+        .map(|(question, key, why)| {
+            let accepted = match &question.answer {
+                Answer::Choice(choices) => choices
+                    .iter()
+                    .map(|choice| format!("\"{}\"", choice.value))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                _ => unreachable!("the answers added in version 4 are choices"),
+            };
+            format!("{why}: add the answer under \"{key}\", one of {accepted}")
+        })
         .collect();
     if !unanswered.is_empty() {
         return Err(MigrationRefused::NeedsAnswer(format!(
@@ -761,7 +774,8 @@ impl AssessmentInformation {
     /// ratings the same way, each one of [`CheckPurpose::REVIEWED`]. An empty
     /// list is refused, as no purposes are stored as no key. An answer to a
     /// question that does not apply (a flight test's or a flight review's own
-    /// outcome, another check's purposes or ratings) is read here as stored; the checks
+    /// outcome, another check's purposes or ratings, an `instrument_endorsement`
+    /// or `licence_level` whose purpose is gone) is read here as stored; the checks
     /// read the information without those answers ([`applicable`]), as the
     /// host removes them on a save.
     pub fn read(
@@ -951,7 +965,8 @@ fn purposes(value: &Value, offered: &[CheckPurpose]) -> Option<Vec<AssessedPurpo
 
 /// Stored information without the answers to questions that do not apply
 /// to the assessment `record` (a flight test's or a flight review's own
-/// outcome, another check's purposes or ratings), as the host removes them
+/// outcome, another check's purposes or ratings, an `instrument_endorsement`
+/// or `licence_level` whose purpose is gone), as the host removes them
 /// on a save.
 pub(crate) fn applicable(
     information: &AuthoritySpecificInformation,

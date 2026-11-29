@@ -590,13 +590,12 @@ ships a public, tested function that rewrites one record's stored
 information from the previous version to the new one, taking and returning
 the kernel's `AuthoritySpecificInformation`, so that it needs no reader to be
 public. It refuses, with the reason, what it cannot rewrite without
-guessing, so that the pilot fills it in by hand. Information of the new
-version already is given back as it is, once it reads, so the migration can
-be run again. It knows the format, and nothing of where a host keeps its
-records. The host's take-up of the release runs it over the data repository,
-on a data repository branch merged with the host's take-up, not with
-au-casa's pull request, since a deployed page refuses records of a version it
-does not read until it takes up the release.
+guessing, so that the pilot fills it in by hand. `migrate_information`
+gives `Ok(None)` for information already of the new version, on the version
+alone, so the migration can be run again. It knows the format, and nothing
+of where a host keeps its records. The page runs it on the pilot's
+confirmation (pilot-logbook#247), reading older records through it and
+rewriting them then, with no data repository branch.
 
 `Casa` offers the migration through the kernel's
 `LicensingAuthority::migrate_information` (au-casa#88, in 0.11.1), for an

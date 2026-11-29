@@ -97,7 +97,8 @@ pub(crate) fn information(entry: &Entry) -> Option<EntryInformation> {
 
 /// CASA's information on an assessment, read as it is stored, without the
 /// answers to questions that do not apply to it (a flight test's or a
-/// flight review's own outcome, another check's purposes or ratings), as for
+/// flight review's own outcome, another check's purposes or ratings, an
+/// `instrument_endorsement` or `licence_level` whose purpose is gone), as for
 /// an entry; `None` when the
 /// assessment has none, or has information that cannot be read as stored.
 /// `entry` is the entry the assessment names.
@@ -117,9 +118,10 @@ pub(crate) fn assessment_information(
 /// answer, for an assessment whose entry is not at hand; `None` as for
 /// [`assessment_information`]. A question on an assessment applies by its
 /// other answers only, never by its entry, so the answers that do not apply
-/// are a flight test's or a flight review's own outcome and another check's
-/// purposes or ratings, which a
-/// reader that goes by the check type does not read.
+/// are a flight test's or a flight review's own outcome, another check's
+/// purposes or ratings, and an `instrument_endorsement` or `licence_level`
+/// whose purpose is gone. A reader of those keys must check the purposes as
+/// well as the check type.
 pub(crate) fn stored_assessment_information(
     assessment: &Assessment,
 ) -> Option<AssessmentInformation> {

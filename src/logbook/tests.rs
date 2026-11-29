@@ -1951,6 +1951,15 @@ fn an_assessment_without_its_new_answers_needs_them(
         for key in missing {
             assert!(message.contains(key), "{message}");
         }
+        if missing.contains(&"\"licence_level\"") {
+            assert!(message.contains("\"private\", \"commercial\""), "{message}");
+        }
+        if missing.contains(&"\"instrument_endorsement\"") {
+            assert!(
+                message.contains("one of \"single_engine_aeroplane_instrument_endorsement\", "),
+                "{message}"
+            );
+        }
     }
 }
 

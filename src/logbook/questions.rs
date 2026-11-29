@@ -306,12 +306,11 @@ fn for_assessment() -> Questions {
             answer: Answer::Choice(
                 InstrumentEndorsement::ALL
                     .into_iter()
-                    .zip(TABLE_61_890_ITEMS)
-                    .map(|(endorsement, item)| {
+                    .map(|endorsement| {
                         choice(
                             instrument_endorsement_spelling(endorsement),
                             endorsement.name(),
-                            item,
+                            endorsement.table_item(),
                         )
                     })
                     .collect(),
@@ -343,20 +342,6 @@ fn for_assessment() -> Questions {
     Questions::new(AssessmentInformation::VERSION, questions)
         .expect("no question holds a Condition::Holds")
 }
-
-/// The items of table 61.890, one for each instrument endorsement, in
-/// [`InstrumentEndorsement::ALL`]'s order, which is the table's.
-const TABLE_61_890_ITEMS: [&str; 9] = [
-    "Table 61.890, item 1",
-    "Table 61.890, item 2",
-    "Table 61.890, item 3",
-    "Table 61.890, item 4",
-    "Table 61.890, item 5",
-    "Table 61.890, item 6",
-    "Table 61.890, item 7",
-    "Table 61.890, item 8",
-    "Table 61.890, item 9",
-];
 
 fn route(route: SupervisionRoute, label: &str, regulation: &'static str) -> Choice {
     Choice {
