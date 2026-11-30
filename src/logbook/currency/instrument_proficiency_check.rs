@@ -21,8 +21,8 @@ use crate::logbook::guards::{
     category_of, is_category, is_class_rating, is_multi_engine_helicopter,
 };
 use crate::logbook::{
-    assessment_information, stored_assessment_information, AssessedPurpose, AssessmentInformation,
-    CheckOutcome, CheckPurpose, CheckType,
+    assessment_information, stored_assessment_information, AssessmentInformation, CheckOutcome,
+    CheckPurpose, CheckType,
 };
 
 const REQUIRED: usize = 1;
@@ -261,15 +261,18 @@ pub(super) fn qualifies(basis: Basis, on: Date, rating_tests: &[Date]) -> bool {
 /// its own; one passed for both the rating and an endorsement is the
 /// rating's.
 pub(super) fn passed_basis(information: &AssessmentInformation) -> Option<Basis> {
-    let passed = |purpose| {
-        information.check_purposes.contains(&AssessedPurpose {
-            purpose,
-            outcome: CheckOutcome::Passed,
-        })
+    let passed = |is: fn(CheckPurpose) -> bool| {
+        information
+            .check_purposes
+            .iter()
+            .any(|assessed| assessed.outcome == CheckOutcome::Passed && is(assessed.purpose))
     };
     match information.check_type? {
-        CheckType::FlightTest if passed(CheckPurpose::InstrumentRating) => Some(Basis::RatingTest),
-        CheckType::FlightTest if passed(CheckPurpose::InstrumentEndorsement) => {
+        CheckType::FlightTest if passed(|purpose| purpose == CheckPurpose::InstrumentRating) => {
+            Some(Basis::RatingTest)
+        }
+        // Any of table 61.890's, and once for a test for more than one.
+        CheckType::FlightTest if passed(|purpose| purpose.instrument_endorsement().is_some()) => {
             Some(Basis::EndorsementTest)
         }
         _ if information.outcome != Some(CheckOutcome::Passed) => None,
@@ -642,7 +645,7 @@ mod tests {
         let both = test(&[
             (class, Passed),
             (CheckPurpose::InstrumentRating, Passed),
-            (CheckPurpose::InstrumentEndorsement, Passed),
+            (CheckPurpose::Iap3DInstrumentEndorsement, Passed),
         ]);
         assert_eq!(ids(&result(&[both])), ["t"]);
 
@@ -667,7 +670,7 @@ mod tests {
         let late = test(
             "late",
             date!(2024 - 05 - 24),
-            CheckPurpose::InstrumentEndorsement,
+            CheckPurpose::Iap3DInstrumentEndorsement,
         );
         assert_eq!(ids(&result(&[rating, late])), ["ir", "late"]);
 
@@ -675,14 +678,14 @@ mod tests {
         let early = test(
             "early",
             date!(2024 - 06 - 23),
-            CheckPurpose::InstrumentEndorsement,
+            CheckPurpose::Iap3DInstrumentEndorsement,
         );
         assert_eq!(ids(&result(&[recent, early])), ["ir"]);
 
         let alone = test(
             "alone",
             date!(2024 - 08 - 02),
-            CheckPurpose::InstrumentEndorsement,
+            CheckPurpose::Iap3DInstrumentEndorsement,
         );
         assert!(!result(&[alone]).is_current());
     }
@@ -693,12 +696,12 @@ mod tests {
         let on_the_day = test(
             "on",
             date!(2026 - 02 - 28),
-            CheckPurpose::InstrumentEndorsement,
+            CheckPurpose::Iap3DInstrumentEndorsement,
         );
         let after = test(
             "after",
             date!(2026 - 03 - 01),
-            CheckPurpose::InstrumentEndorsement,
+            CheckPurpose::Iap3DInstrumentEndorsement,
         );
         // "on" is six months on, not more than six; "after" is more.
         let r = result_on(date!(2026 - 06 - 01), &[rating, on_the_day, after]);
@@ -711,7 +714,7 @@ mod tests {
         let endorsement = test(
             "end",
             date!(2024 - 05 - 24),
-            CheckPurpose::InstrumentEndorsement,
+            CheckPurpose::Iap3DInstrumentEndorsement,
         );
         let forward = result(&[rating.clone(), endorsement.clone()]);
         let backward = result(&[endorsement, rating]);
@@ -966,7 +969,10 @@ mod tests {
             "ie",
             date!(2023 - 09 - 15),
             "2",
-            flight_test(&[(CheckPurpose::InstrumentEndorsement, CheckOutcome::Passed)]),
+            flight_test(&[(
+                CheckPurpose::Iap3DInstrumentEndorsement,
+                CheckOutcome::Passed,
+            )]),
         );
         let r = result_for(MultiEngineAeroplanes, REFERENCE, &[rating, endorsement]);
         assert_eq!(r.current_through(), Some(Expiry::On(date!(2024 - 09 - 30))));

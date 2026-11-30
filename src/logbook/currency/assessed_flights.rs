@@ -258,9 +258,10 @@ pub(super) fn passed(id: &str, on: Date, entry: &str, basis: Basis) -> Assessmen
     use crate::logbook::{AssessmentInformation, CheckOutcome, CheckPurpose, CheckType};
     let information = match basis {
         Basis::RatingTest => flight_test(&[(CheckPurpose::InstrumentRating, CheckOutcome::Passed)]),
-        Basis::EndorsementTest => {
-            flight_test(&[(CheckPurpose::InstrumentEndorsement, CheckOutcome::Passed)])
-        }
+        Basis::EndorsementTest => flight_test(&[(
+            CheckPurpose::Iap3DInstrumentEndorsement,
+            CheckOutcome::Passed,
+        )]),
         Basis::ProficiencyCheck | Basis::OperatorCheck => AssessmentInformation {
             check_type: Some(if basis == Basis::ProficiencyCheck {
                 CheckType::InstrumentProficiencyCheck

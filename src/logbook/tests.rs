@@ -758,7 +758,6 @@ fn an_assessment_is_asked_its_check_and_its_outcome_or_its_purposes() {
             "outcome",
             "check_purposes",
             "flight_review_ratings",
-            "instrument_endorsement",
             "licence_level"
         ]
     );
@@ -790,12 +789,12 @@ fn an_assessment_is_asked_its_check_and_its_outcome_or_its_purposes() {
     );
 }
 
-/// Which instrument endorsement a flight test was for is asked when its
-/// purposes include the instrument endorsement, and which pilot licence when
-/// they include any aircraft category rating (reg 61.730(3)); neither is
-/// asked of another check whose answers still hold such purposes.
+/// Which pilot licence a flight test was for is asked when its purposes
+/// include any aircraft category rating (reg 61.730(3)), and not of another
+/// check whose answers still hold such purposes. An instrument endorsement
+/// is a purpose of its own, and asks nothing more.
 #[test]
-fn a_flight_test_is_asked_which_endorsement_or_licence_it_was_for() {
+fn a_flight_test_is_asked_which_licence_it_was_for() {
     let assessment = an_assessment();
     let entry = an_entry();
     let record = Record::Assessment {
@@ -803,7 +802,7 @@ fn a_flight_test_is_asked_which_endorsement_or_licence_it_was_for() {
         entry: &entry,
     };
     let purpose = |kind, value| json!({"kind": kind, "value": value, "answer": "passed"});
-    let endorsement = purpose("operational_endorsement", "instrument_endorsement");
+    let endorsement = purpose("operational_endorsement", "iap_3d_instrument_endorsement");
     let helicopter = purpose("category_rating", "helicopter_category_rating");
     let rating = purpose("operational_rating", "instrument_rating");
     let applicable = |check, purposes| {
@@ -815,7 +814,7 @@ fn a_flight_test_is_asked_which_endorsement_or_licence_it_was_for() {
     };
     assert_eq!(
         applicable("flight_test", json!([rating, endorsement])),
-        ["check_type", "check_purposes", "instrument_endorsement"]
+        ["check_type", "check_purposes"]
     );
     assert_eq!(
         applicable("flight_test", json!([helicopter])),
@@ -841,11 +840,13 @@ fn a_flight_test_is_asked_which_endorsement_or_licence_it_was_for() {
         .into_iter()
         .map(|question| question.key)
         .collect();
-    assert_eq!(required, ["instrument_endorsement", "licence_level"]);
+    assert_eq!(required, ["licence_level"]);
 }
 
-/// The instrument endorsements are table 61.890's column 1, in its order,
-/// and the levels the pilot licences a category rating can be for.
+/// The operational endorsements a flight test can be for are table 61.890's
+/// instrument endorsements, by column 1, each citing its item, in its
+/// order; and the levels are the pilot licences a category rating can be
+/// for.
 #[test]
 fn the_endorsements_and_levels_offered_are_their_stored_spellings() {
     let assessment = an_assessment();
@@ -857,6 +858,12 @@ fn the_endorsements_and_levels_offered_are_their_stored_spellings() {
     let choices = |key| -> Vec<Choice> {
         match &questions.iter().find(|q| q.key == key).unwrap().answer {
             Answer::Choice(choices) => choices.clone(),
+            Answer::Choices { groups, .. } => groups
+                .iter()
+                .find(|group| group.kind.value == "operational_endorsement")
+                .unwrap()
+                .choices
+                .clone(),
             _ => panic!("{key} is not a choice"),
         }
     };
@@ -867,7 +874,7 @@ fn the_endorsements_and_levels_offered_are_their_stored_spellings() {
             .collect()
     };
     assert_eq!(
-        offered("instrument_endorsement"),
+        offered("check_purposes"),
         [
             "single_engine_aeroplane_instrument_endorsement: Single-engine aeroplane instrument endorsement (Table 61.890, item 1)",
             "multi_engine_aeroplane_instrument_endorsement: Multi-engine aeroplane instrument endorsement (Table 61.890, item 2)",
@@ -890,13 +897,18 @@ fn the_endorsements_and_levels_offered_are_their_stored_spellings() {
         ]
     );
     // What the questions offer is what the format reads and writes.
-    for key in ["instrument_endorsement", "licence_level"] {
-        for choice in choices(key) {
-            let stored = json!({key: choice.value});
-            let read = read_assessment(stored.clone()).unwrap();
-            assert_ne!(read, AssessmentInformation::default(), "{}", choice.value);
-            assert_eq!(read.to_information().into_value(), stored);
-        }
+    for choice in choices("check_purposes") {
+        let stored = json!({"check_purposes": [
+            {"kind": "operational_endorsement", "value": choice.value, "answer": "passed"}
+        ]});
+        let read = read_assessment(stored.clone()).unwrap();
+        assert_eq!(read.to_information().into_value(), stored);
+    }
+    for choice in choices("licence_level") {
+        let stored = json!({"licence_level": choice.value});
+        let read = read_assessment(stored.clone()).unwrap();
+        assert_ne!(read, AssessmentInformation::default(), "{}", choice.value);
+        assert_eq!(read.to_information().into_value(), stored);
     }
 }
 
@@ -1584,9 +1596,49 @@ fn every_outcome_has_its_spelling(#[case] outcome: CheckOutcome, #[case] spelt: 
     "private_instrument_rating"
 )]
 #[case(
-    CheckPurpose::InstrumentEndorsement,
+    CheckPurpose::SingleEngineAeroplaneInstrumentEndorsement,
     "operational_endorsement",
-    "instrument_endorsement"
+    "single_engine_aeroplane_instrument_endorsement"
+)]
+#[case(
+    CheckPurpose::MultiEngineAeroplaneInstrumentEndorsement,
+    "operational_endorsement",
+    "multi_engine_aeroplane_instrument_endorsement"
+)]
+#[case(
+    CheckPurpose::SingleEngineHelicopterInstrumentEndorsement,
+    "operational_endorsement",
+    "single_engine_helicopter_instrument_endorsement"
+)]
+#[case(
+    CheckPurpose::MultiEngineHelicopterInstrumentEndorsement,
+    "operational_endorsement",
+    "multi_engine_helicopter_instrument_endorsement"
+)]
+#[case(
+    CheckPurpose::PoweredLiftAircraftInstrumentEndorsement,
+    "operational_endorsement",
+    "powered_lift_aircraft_instrument_endorsement"
+)]
+#[case(
+    CheckPurpose::GyroplaneInstrumentEndorsement,
+    "operational_endorsement",
+    "gyroplane_instrument_endorsement"
+)]
+#[case(
+    CheckPurpose::AirshipInstrumentEndorsement,
+    "operational_endorsement",
+    "airship_instrument_endorsement"
+)]
+#[case(
+    CheckPurpose::Iap2DInstrumentEndorsement,
+    "operational_endorsement",
+    "iap_2d_instrument_endorsement"
+)]
+#[case(
+    CheckPurpose::Iap3DInstrumentEndorsement,
+    "operational_endorsement",
+    "iap_3d_instrument_endorsement"
 )]
 fn every_check_purpose_has_its_kind_and_spelling(
     #[case] purpose: CheckPurpose,
@@ -1604,7 +1656,7 @@ fn every_check_purpose_has_its_kind_and_spelling(
 
 #[test]
 fn every_check_purpose_is_one_of_the_list_once() {
-    assert_eq!(CheckPurpose::ALL.len(), 25);
+    assert_eq!(CheckPurpose::ALL.len(), 33);
     for (at, purpose) in CheckPurpose::ALL.iter().enumerate() {
         assert!(!CheckPurpose::ALL[..at].contains(purpose), "{purpose:?}");
     }
@@ -1659,20 +1711,21 @@ const PURPOSES: AssessmentInformationError =
 #[case::version_1s_check_type(json!({"check_type": "flight review"}), AssessmentInformationError::InvalidAnswer("check_type"))]
 #[case::outcome_as_yes_no(json!({"outcome": true}), AssessmentInformationError::InvalidAnswer("outcome"))]
 #[case::no_purposes(json!({"check_purposes": []}), PURPOSES)]
-#[case::not_a_list(json!({"check_purposes": {"kind": "operational_endorsement", "value": "instrument_endorsement", "answer": "passed"}}), PURPOSES)]
-#[case::another_kind(json!({"check_purposes": [{"kind": "operational_rating", "value": "instrument_endorsement", "answer": "passed"}]}), PURPOSES)]
-#[case::no_answer(json!({"check_purposes": [{"kind": "operational_endorsement", "value": "instrument_endorsement"}]}), PURPOSES)]
-#[case::another_answer(json!({"check_purposes": [{"kind": "operational_endorsement", "value": "instrument_endorsement", "answer": "yes"}]}), PURPOSES)]
-#[case::another_key(json!({"check_purposes": [{"kind": "operational_endorsement", "value": "instrument_endorsement", "answer": "passed", "on": "2024-01-01"}]}), PURPOSES)]
+#[case::not_a_list(json!({"check_purposes": {"kind": "operational_endorsement", "value": "iap_3d_instrument_endorsement", "answer": "passed"}}), PURPOSES)]
+#[case::another_kind(json!({"check_purposes": [{"kind": "operational_rating", "value": "iap_3d_instrument_endorsement", "answer": "passed"}]}), PURPOSES)]
+#[case::no_answer(json!({"check_purposes": [{"kind": "operational_endorsement", "value": "iap_3d_instrument_endorsement"}]}), PURPOSES)]
+#[case::another_answer(json!({"check_purposes": [{"kind": "operational_endorsement", "value": "iap_3d_instrument_endorsement", "answer": "yes"}]}), PURPOSES)]
+#[case::another_key(json!({"check_purposes": [{"kind": "operational_endorsement", "value": "iap_3d_instrument_endorsement", "answer": "passed", "on": "2024-01-01"}]}), PURPOSES)]
 #[case::out_of_order(json!({"check_purposes": [
-    {"kind": "operational_endorsement", "value": "instrument_endorsement", "answer": "passed"},
+    {"kind": "operational_endorsement", "value": "iap_3d_instrument_endorsement", "answer": "passed"},
     {"kind": "licence", "value": "private_pilot_licence", "answer": "passed"},
 ]}), PURPOSES)]
 #[case::twice(json!({"check_purposes": [
     {"kind": "licence", "value": "private_pilot_licence", "answer": "passed"},
     {"kind": "licence", "value": "private_pilot_licence", "answer": "failed"},
 ]}), PURPOSES)]
-#[case::an_endorsements_id(json!({"instrument_endorsement": "iap-3d-instrument-endorsement"}), AssessmentInformationError::InvalidAnswer("instrument_endorsement"))]
+#[case::any_instrument_endorsement(json!({"check_purposes": [{"kind": "operational_endorsement", "value": "instrument_endorsement", "answer": "passed"}]}), PURPOSES)]
+#[case::which_instrument_endorsement(json!({"instrument_endorsement": "iap_3d_instrument_endorsement"}), AssessmentInformationError::UnknownKey("instrument_endorsement".into()))]
 #[case::a_licences_name(json!({"licence_level": "private_pilot_licence"}), AssessmentInformationError::InvalidAnswer("licence_level"))]
 fn what_is_not_the_assessment_format_is_refused(
     #[case] stored: Value,
@@ -1851,11 +1904,18 @@ fn a_version_2_assessment_that_cannot_be_rewritten_is_unreadable(
     }
 }
 
-/// Version 4 asks which instrument endorsement, or which pilot licence, a
-/// flight test was for, which only the pilot can say: version 3 is
-/// restamped with every answer kept, once each purpose that needs one has
-/// its answer, added by hand where it had none, and an answer to either
-/// where it does not apply is dropped.
+/// The purpose versions 2 and 3 had for any instrument endorsement, which
+/// version 4 replaces with one for each.
+fn any_instrument_endorsement() -> Value {
+    json!({"kind": "operational_endorsement", "value": "instrument_endorsement", "answer": "passed"})
+}
+
+/// Version 4 asks which pilot licence a flight test for a category rating
+/// was for, which only the pilot can say: version 3 is restamped with every
+/// answer kept, once each purpose that needs one has its answer, added by
+/// hand where it had none, and a `licence_level` where it does not apply is
+/// dropped, as is the purpose for any instrument endorsement on a check that
+/// is not a flight test, which is not asked about.
 #[test]
 fn an_assessment_at_version_3_is_migrated_once_it_has_its_new_answers() {
     let assessment = an_assessment();
@@ -1864,7 +1924,7 @@ fn an_assessment_at_version_3_is_migrated_once_it_has_its_new_answers() {
         assessment: &assessment,
         entry: &entry,
     };
-    let endorsement = json!({"kind": "operational_endorsement", "value": "instrument_endorsement", "answer": "passed"});
+    let endorsement = any_instrument_endorsement();
     let aeroplane = json!({"kind": "category_rating", "value": "aeroplane_category_rating", "answer": "passed"});
     let rating =
         json!({"kind": "operational_rating", "value": "instrument_rating", "answer": "failed"});
@@ -1879,12 +1939,11 @@ fn an_assessment_at_version_3_is_migrated_once_it_has_its_new_answers() {
         json!({
             "_version": 3,
             "check_type": "flight_test",
-            "check_purposes": [aeroplane, rating, endorsement],
-            "instrument_endorsement": "iap_3d_instrument_endorsement",
+            "check_purposes": [aeroplane, rating],
             "licence_level": "commercial",
         }),
         // Purposes stored on another check are not asked about.
-        json!({"_version": 3, "check_type": "flight_review", "flight_review_ratings": [review], "check_purposes": [endorsement]}),
+        json!({"_version": 3, "check_type": "flight_review", "flight_review_ratings": [review], "check_purposes": [aeroplane]}),
     ] {
         let migrated = migrated_as(record, version_3.clone());
         assert_eq!(migrated, Ok(restamped(version_3.clone())), "{version_3}");
@@ -1892,12 +1951,16 @@ fn an_assessment_at_version_3_is_migrated_once_it_has_its_new_answers() {
     }
     for (version_3, version_4) in [
         (
-            json!({"_version": 3, "check_type": "flight_test", "check_purposes": [rating], "instrument_endorsement": "gyroplane_instrument_endorsement", "licence_level": "private"}),
+            json!({"_version": 3, "check_type": "flight_test", "check_purposes": [rating], "licence_level": "private"}),
             json!({"_version": 4, "check_type": "flight_test", "check_purposes": [rating]}),
         ),
         (
-            json!({"_version": 3, "check_type": "flight_review", "flight_review_ratings": [review], "check_purposes": [endorsement], "instrument_endorsement": "iap_2d_instrument_endorsement"}),
-            json!({"_version": 4, "check_type": "flight_review", "flight_review_ratings": [review], "check_purposes": [endorsement]}),
+            json!({"_version": 3, "check_type": "flight_review", "flight_review_ratings": [review], "check_purposes": [rating, endorsement]}),
+            json!({"_version": 4, "check_type": "flight_review", "flight_review_ratings": [review], "check_purposes": [rating]}),
+        ),
+        (
+            json!({"_version": 3, "check_type": "operator_proficiency_check", "outcome": "passed", "check_purposes": [endorsement]}),
+            json!({"_version": 4, "check_type": "operator_proficiency_check", "outcome": "passed"}),
         ),
     ] {
         assert_eq!(migrated_as(record, version_3), Ok(Some(version_4)));
@@ -1905,7 +1968,8 @@ fn an_assessment_at_version_3_is_migrated_once_it_has_its_new_answers() {
 }
 
 /// A flight test of version 2 goes through version 3 to version 4, with an
-/// answer the pilot added by hand to it still of version 2.
+/// answer the pilot added by hand to it still of version 2; and the purpose
+/// for any instrument endorsement on another check is dropped on the way.
 #[test]
 fn an_assessment_at_version_2_with_its_new_answers_is_migrated_to_version_4() {
     let stored = json!({
@@ -1919,13 +1983,48 @@ fn an_assessment_at_version_2_with_its_new_answers_is_migrated_to_version_4() {
     let mut expected = stored.clone();
     expected["_version"] = 4.into();
     assert_eq!(assessment_migrated_in("C172", stored), Ok(Some(expected)));
+    let stored = json!({
+        "_version": 2,
+        "check_type": "instrument_proficiency_check",
+        "outcome": "passed",
+        "check_purposes": [any_instrument_endorsement()],
+    });
+    assert_eq!(
+        assessment_migrated_in("C172", stored),
+        Ok(Some(
+            json!({"_version": 4, "check_type": "instrument_proficiency_check", "outcome": "passed"})
+        ))
+    );
 }
 
+/// A flight test of version 2 or 3 fixed by hand, as the refusal says, with
+/// a purpose for each instrument endorsement it was for, migrates with its
+/// purposes as they are.
+#[test]
+fn an_assessment_with_its_endorsements_replaced_by_hand_is_migrated() {
+    let purposes = json!([
+        {"kind": "operational_rating", "value": "instrument_rating", "answer": "passed"},
+        {"kind": "operational_endorsement", "value": "multi_engine_aeroplane_instrument_endorsement", "answer": "passed"},
+        {"kind": "operational_endorsement", "value": "iap_3d_instrument_endorsement", "answer": "failed"},
+    ]);
+    for version in [2, 3] {
+        let stored =
+            json!({"_version": version, "check_type": "flight_test", "check_purposes": purposes});
+        let expected =
+            json!({"_version": 4, "check_type": "flight_test", "check_purposes": purposes});
+        assert_eq!(
+            assessment_migrated_in("PA44", stored),
+            Ok(Some(expected)),
+            "at version {version}"
+        );
+    }
+}
+
+/// A flight test of version 2 or 3 for any instrument endorsement is to say
+/// which endorsements, each a purpose of its own, and one for a category
+/// rating which pilot licence: only the pilot can say either.
 #[rstest]
-#[case::no_endorsement(
-    json!([{"kind": "operational_endorsement", "value": "instrument_endorsement", "answer": "passed"}]),
-    &["\"instrument_endorsement\""],
-)]
+#[case::no_endorsement(json!([any_instrument_endorsement()]), &["\"instrument_endorsement\""])]
 #[case::no_licence(
     json!([{"kind": "category_rating", "value": "gyroplane_category_rating", "answer": "failed"}]),
     &["\"licence_level\""],
@@ -1933,7 +2032,8 @@ fn an_assessment_at_version_2_with_its_new_answers_is_migrated_to_version_4() {
 #[case::neither(
     json!([
         {"kind": "category_rating", "value": "aeroplane_category_rating", "answer": "passed"},
-        {"kind": "operational_endorsement", "value": "instrument_endorsement", "answer": "passed"},
+        {"kind": "operational_rating", "value": "instrument_rating", "answer": "passed"},
+        any_instrument_endorsement(),
     ]),
     &["\"instrument_endorsement\"", "\"licence_level\""],
 )]
@@ -1956,7 +2056,23 @@ fn an_assessment_without_its_new_answers_needs_them(
         }
         if missing.contains(&"\"instrument_endorsement\"") {
             assert!(
-                message.contains("one of \"single_engine_aeroplane_instrument_endorsement\", "),
+                message.contains(
+                    "replace the purpose \"instrument_endorsement\" under \"check_purposes\""
+                ),
+                "{message}"
+            );
+            assert!(
+                message.contains(
+                    "kept in this order: \"single_engine_aeroplane_instrument_endorsement\", \
+                     \"multi_engine_aeroplane_instrument_endorsement\", "
+                ),
+                "{message}"
+            );
+            assert!(
+                message.contains(
+                    "\"iap_3d_instrument_endorsement\"; or remove it if the test was for no \
+                     instrument endorsement"
+                ),
                 "{message}"
             );
         }
@@ -1967,7 +2083,13 @@ fn an_assessment_without_its_new_answers_needs_them(
 fn an_assessment_at_version_3_that_does_not_read_is_unreadable() {
     for version_3 in [
         json!({"_version": 3, "check_purpose": "instrument rating"}),
-        json!({"_version": 3, "instrument_endorsement": "iap_4d_instrument_endorsement"}),
+        // Version 4 has no key for which instrument endorsement.
+        json!({"_version": 3, "instrument_endorsement": "iap_3d_instrument_endorsement"}),
+        // A malformed purpose for any instrument endorsement is not dropped
+        // where purposes do not apply, but refused.
+        json!({"_version": 3, "check_type": "instrument_proficiency_check", "outcome": "passed", "check_purposes": [
+            {"kind": "operational_endorsement", "value": "instrument_endorsement", "answer": "yes", "on": "2024-01-01"}
+        ]}),
         json!({"_version": 3, "check_type": "flight_review", "outcome": "yes"}),
     ] {
         assert!(matches!(
