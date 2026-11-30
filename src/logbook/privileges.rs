@@ -326,12 +326,12 @@ impl Held {
         let term = term(category_id(category), category.to_string());
         Some(
             Privilege::new(
-                PrivilegeId::new(format!("under-the-ifr|{}", term.id.as_str())),
+                PrivilegeId::new(format!("{KEY}|{}", term.id.as_str())),
                 "Under the IFR",
                 term,
                 parts,
             )
-            .with_key("under-the-ifr"),
+            .with_key(KEY),
         )
     }
 }
@@ -514,6 +514,9 @@ mod tests {
                 for (j, other) in privileges.iter().enumerate() {
                     if other.key.as_deref() == Some(key) {
                         assert_eq!(other.name, privilege.name, "{ids}");
+                        if i != j {
+                            assert_ne!(other.aircraft, privilege.aircraft, "{ids}");
+                        }
                         // Next to each other: nothing of another key between.
                         let between = &privileges[i.min(j)..i.max(j)];
                         assert!(

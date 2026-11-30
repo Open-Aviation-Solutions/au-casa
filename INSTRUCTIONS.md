@@ -457,7 +457,7 @@ fly (the single-engine class with either aeroplane class rating, reg
 61.375(4)), or for the aeroplane category with an aeroplane licence and no
 class rating, until type ratings are listed (#101); and "Under the IFR" for
 each category with a Part 1 instrument endorsement. A card's `aircraft` is the
-class or category flown, not the rating held. At night is through the first
+class or category flown, not the rating held. A card's `key` is fixed too, and is the start of its id (`by-day-under-the-vfr`, `at-night-under-the-vfr`, `under-the-ifr`): a host groups the cards of one name by it, not by the name, which can be reworded. At night is through the first
 route whose own night requirement applies: the licence, for a pilot who flies
 at night on it (the air transport pilot licence, reg 61.375(8)(b)(ii), or the
 multi-crew pilot licence as the only aeroplane licence, (8)(a)(ii)), on
