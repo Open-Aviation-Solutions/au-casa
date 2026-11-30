@@ -323,6 +323,7 @@ impl Held {
         }))
         .flatten()
         .collect();
+        const KEY: &str = "under-the-ifr";
         let term = term(category_id(category), category.to_string());
         Some(
             Privilege::new(
