@@ -16,7 +16,10 @@
 //! whose own requirement does not apply is left out.
 //!
 //! A privilege's id is fixed and is not derived from its name, so the name
-//! can be reworded without changing it.
+//! can be reworded without changing it. So is its key, which the privileges
+//! of one name share (`by-day-under-the-vfr`, `at-night-under-the-vfr` and
+//! `under-the-ifr`, the start of each id), so a host groups them by it and
+//! not by the name.
 
 use std::collections::BTreeSet;
 
@@ -164,6 +167,7 @@ impl Held {
                 term,
                 parts,
             )
+            .with_key(id)
         })
     }
 
@@ -319,13 +323,17 @@ impl Held {
         }))
         .flatten()
         .collect();
+        const KEY: &str = "under-the-ifr";
         let term = term(category_id(category), category.to_string());
-        Some(Privilege::new(
-            PrivilegeId::new(format!("under-the-ifr|{}", term.id.as_str())),
-            "Under the IFR",
-            term,
-            parts,
-        ))
+        Some(
+            Privilege::new(
+                PrivilegeId::new(format!("{KEY}|{}", term.id.as_str())),
+                "Under the IFR",
+                term,
+                parts,
+            )
+            .with_key(KEY),
+        )
     }
 }
 
@@ -480,6 +488,60 @@ mod tests {
             assert_eq!(given.len(), privileges.len(), "{ids}");
         }
         assert!(privileges_for(&BTreeSet::new()).is_empty());
+    }
+
+    /// The key groups what a host shows as one privilege (logbook-shared-kernel#74):
+    /// privileges with a key share a name, are next to each other, and each
+    /// of the three names has a key of its own.
+    #[test]
+    fn privileges_of_one_name_share_a_key_and_are_next_to_each_other() {
+        let everything: Vec<String> = ratings_and_endorsements()
+            .into_iter()
+            .map(|term| term.id.as_str().to_owned())
+            .chain(["private-aeroplane".to_owned()])
+            .collect();
+        let everything = everything.join(" ");
+        let mut keys_by_name = BTreeSet::new();
+        for ids in HELD_IN_THE_TESTS
+            .iter()
+            .copied()
+            .chain([everything.as_str()])
+        {
+            let privileges = privileges_for(&held(ids));
+            for (i, privilege) in privileges.iter().enumerate() {
+                let key = privilege.key.as_deref().unwrap_or_else(|| panic!("{ids}"));
+                assert!(!key.is_empty(), "{ids}");
+                keys_by_name.insert((privilege.name.clone(), key.to_owned()));
+                for (j, other) in privileges.iter().enumerate() {
+                    if other.key.as_deref() == Some(key) {
+                        assert_eq!(other.name, privilege.name, "{ids}");
+                        if i != j {
+                            assert_ne!(other.aircraft, privilege.aircraft, "{ids}");
+                        }
+                        // Next to each other: nothing of another key between.
+                        let between = &privileges[i.min(j)..i.max(j)];
+                        assert!(
+                            between.iter().all(|p| p.key.as_deref() == Some(key)),
+                            "{ids}"
+                        );
+                    }
+                }
+            }
+        }
+        assert_eq!(
+            keys_by_name.into_iter().collect::<Vec<_>>(),
+            [
+                (
+                    "At night under the VFR".to_owned(),
+                    "at-night-under-the-vfr".to_owned()
+                ),
+                (
+                    "By day under the VFR".to_owned(),
+                    "by-day-under-the-vfr".to_owned()
+                ),
+                ("Under the IFR".to_owned(), "under-the-ifr".to_owned()),
+            ]
+        );
     }
 
     /// Per class flown, by day and at night through the night VFR rating
