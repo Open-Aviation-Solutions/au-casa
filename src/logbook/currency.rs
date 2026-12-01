@@ -250,7 +250,8 @@ impl CasaRequirement {
         RequirementId::new(format!("{}|{name}", self.regulation()))
     }
 
-    /// Its name, in its regulation's words.
+    /// Its name: a short title that tells it from the others. The
+    /// description carries the regulation's words.
     fn name(self) -> String {
         match self {
             Self::PassengerDay(kind) => format!(
@@ -1442,6 +1443,10 @@ mod tests {
                 .find(|requirement| requirement.id.as_str() == id)
                 .unwrap()
         };
+        assert_eq!(
+            by_id("61.870(3)|aeroplane").name,
+            "At least 1 instrument approach operation in an aeroplane"
+        );
         assert_eq!(
             by_id("61.870(3)|airship").description,
             "At least 1 instrument approach operation within the previous 90 days, in an \
