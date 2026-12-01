@@ -268,8 +268,8 @@ impl CasaRequirement {
             Self::InstrumentApproaches => "At least 3 instrument approach operations".to_owned(),
             Self::InstrumentApproachesInCategory(category) => {
                 format!(
-                    "At least one instrument approach operation in an aircraft of the \
-                     {category} category, or an approved flight simulation training device"
+                    "At least 1 instrument approach operation in {}",
+                    with_article(&category.to_string())
                 )
             }
             Self::InstrumentApproaches2D => "2D instrument approach operation".to_owned(),
