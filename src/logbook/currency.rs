@@ -250,7 +250,8 @@ impl CasaRequirement {
         RequirementId::new(format!("{}|{name}", self.regulation()))
     }
 
-    /// Its name, in its regulation's words.
+    /// Its name: a short title that tells it from the others. The
+    /// description carries the regulation's words.
     fn name(self) -> String {
         match self {
             Self::PassengerDay(kind) => format!(
@@ -268,8 +269,8 @@ impl CasaRequirement {
             Self::InstrumentApproaches => "At least 3 instrument approach operations".to_owned(),
             Self::InstrumentApproachesInCategory(category) => {
                 format!(
-                    "At least one instrument approach operation in an aircraft of the \
-                     {category} category, or an approved flight simulation training device"
+                    "At least 1 instrument approach operation in {}",
+                    with_article(&category.to_string())
                 )
             }
             Self::InstrumentApproaches2D => "2D instrument approach operation".to_owned(),
@@ -1442,6 +1443,10 @@ mod tests {
                 .find(|requirement| requirement.id.as_str() == id)
                 .unwrap()
         };
+        assert_eq!(
+            by_id("61.870(3)|aeroplane").name,
+            "At least 1 instrument approach operation in an aeroplane"
+        );
         assert_eq!(
             by_id("61.870(3)|airship").description,
             "At least 1 instrument approach operation within the previous 90 days, in an \
