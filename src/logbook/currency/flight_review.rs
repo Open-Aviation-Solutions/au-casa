@@ -18,7 +18,7 @@ use crate::aircraft::AircraftClassRating;
 use crate::logbook::guards::is_class_rating;
 use crate::logbook::{
     assessment_information, AssessedPurpose, AssessmentInformation, CheckOutcome, CheckPurpose,
-    CheckType,
+    CheckType, PurposeKind,
 };
 
 /// "The end of the 24th month after the month in which the holder
@@ -50,11 +50,15 @@ const REQUIRED: usize = 1;
 /// longest. The review the holder is valid by is the one valid longest.
 ///
 /// A check counts when CASA's information on the assessment records it as
-/// passed ([`passed`]: a flight test, for any of its purposes; a flight
-/// review, for the rating, as it may be for another rating only) and as a
-/// check that reg 61.745(3) takes as a completed flight
-/// review ([`satisfies_flight_review`]), and it was conducted "in an
-/// aircraft of the class covered by the rating" (reg 61.745(2)(a)). The
+/// passed for something reg 61.745(3) takes as a completed flight review
+/// for the rating ([`passed`]: a flight test, for the rating, an
+/// operational rating or, in a single-engine class, a pilot licence or a
+/// category rating of the class's category for an existing licence (reg
+/// 61.730(3)); a flight review, for the rating, as it
+/// may be for another rating only), as a check that reg 61.745(3) takes as
+/// a completed flight review ([`satisfies_flight_review`]), and it was
+/// conducted "in an aircraft of the class covered by the rating" (reg
+/// 61.745(2)(a)). The
 /// assessment's aircraft is that of the entry it names: an assessment whose
 /// entry is not among those given, is of a session, or whose entry's type is
 /// of no known class, does not count. A failed check counts for nothing; it does
@@ -162,17 +166,17 @@ fn satisfies_flight_review(check_type: CheckType) -> bool {
 }
 
 /// Whether the check was passed for `class_rating`: a flight test, which has
-/// no outcome of its own, when it was passed for any of its purposes (until
-/// au-casa#69 reads which); a flight review, which has none either, when it
-/// was passed for the rating ("a flight review for the rating", reg
-/// 61.745(1)), and not for another rating only, such as the night VFR
-/// rating; and any other check by its outcome.
+/// no outcome of its own, when it was passed for a purpose that reg
+/// 61.745(3) takes as a flight review for the rating ([`reviews`]); a
+/// flight review, which has none either, when it was passed for the rating
+/// ("a flight review for the rating", reg 61.745(1)), and not for another
+/// rating only, such as the night VFR rating; and any other check by its
+/// outcome.
 fn passed(information: &AssessmentInformation, class_rating: AircraftClassRating) -> bool {
     match information.check_type {
-        Some(CheckType::FlightTest) => information
-            .check_purposes
-            .iter()
-            .any(|assessed| assessed.outcome == CheckOutcome::Passed),
+        Some(CheckType::FlightTest) => information.check_purposes.iter().any(|assessed| {
+            assessed.outcome == CheckOutcome::Passed && reviews(assessed.purpose, class_rating)
+        }),
         Some(CheckType::FlightReview) => {
             information
                 .flight_review_ratings
@@ -182,6 +186,69 @@ fn passed(information: &AssessmentInformation, class_rating: AircraftClassRating
                 })
         }
         _ => information.outcome == Some(CheckOutcome::Passed),
+    }
+}
+
+/// Whether a flight test passed for `purpose`, in an aircraft of the class
+/// (the entries the check reads are only those), is taken as a flight
+/// review for `class_rating` (reg 61.745(3)): one that "passes the flight
+/// test for the rating" ((a)), or "the flight test for an operational
+/// rating in an aircraft of the class" ((b)).
+///
+/// The flight test for the rating is the class rating's own, or, for a
+/// single-engine class, a pilot licence's with the class's category
+/// rating: the Part 61 Manual of Standards, Schedule 5, Appendix L.1,
+/// clause 1.2, says "An applicant who completes a flight test in an
+/// aeroplane covered by the single-engine aeroplane class rating and meets
+/// the flight test standard for the grant of a pilot licence with aeroplane
+/// category rating is taken to meet these flight test requirements", and
+/// Appendices L.2 and L.3, clause 1.2, say the same of the single-engine
+/// helicopter and gyroplane classes and their categories
+/// ([`taken_as_class_rating_test`]). That is any pilot licence (reg 61.010;
+/// Schedule 5's Sections G to K set a "category rating flight test" for each),
+/// the category rating that comes with it implied by the aircraft (reg
+/// 61.155(2)(b)); and a category rating's for an existing pilot licence,
+/// whose applicant "must meet the requirements for the grant of the pilot
+/// licence with the aircraft category rating" (reg 61.730(3)). Appendix L.5
+/// (multi-engine aeroplane) says nothing of the kind, Appendix L.4 (airship)
+/// is reserved, and Section L has no appendix for the powered-lift aircraft
+/// class rating, so each of those is met by its own test only. A test for
+/// another class rating, or for an endorsement, is none of these.
+///
+/// Not counted, so that the check under-reports, the safe direction:
+/// completing flight training for a design feature endorsement in an
+/// aircraft of the class ((c)), which has no check type; a flight review
+/// for a pilot type rating in a type prescribed for the class ((d), reg
+/// 61.061), as [`CheckPurpose`] has no type ratings; and a class rating's
+/// flight test in an approved flight simulator (reg 61.245(1)(b)(ii)), or a
+/// proficiency check in an approved flight simulation training device
+/// ((e)(ii)), since a session's check does not count.
+///
+/// Not read, and this one can over-report: reg 61.745(4), that (a) "does
+/// not apply if the holder was taken to have met the requirements for the
+/// grant of the rating under subregulation 61.480(3)". Nothing records how
+/// a rating was granted, so a holder whose class rating came that way is
+/// shown a review from a later pilot licence's flight test, which (4) says
+/// is not one for them, until the record says how a rating was granted.
+fn reviews(purpose: CheckPurpose, class_rating: AircraftClassRating) -> bool {
+    purpose == CheckPurpose::class_rating(class_rating)
+        || purpose.kind() == PurposeKind::OperationalRating
+        || taken_as_class_rating_test(class_rating).is_some_and(|category_rating| {
+            purpose.kind() == PurposeKind::Licence || purpose == category_rating
+        })
+}
+
+/// The category rating whose grant with a pilot licence, in an aircraft of
+/// the class, is taken to meet `class_rating`'s flight test (Schedule 5,
+/// Appendices L.1 to L.3, clause 1.2); `None` for a class whose appendix
+/// says nothing of the kind.
+fn taken_as_class_rating_test(class_rating: AircraftClassRating) -> Option<CheckPurpose> {
+    use AircraftClassRating::*;
+    match class_rating {
+        SingleEngineAeroplane => Some(CheckPurpose::AeroplaneCategoryRating),
+        SingleEngineHelicopter => Some(CheckPurpose::HelicopterCategoryRating),
+        SingleEngineGyroplane => Some(CheckPurpose::GyroplaneCategoryRating),
+        MultiEngineAeroplane | PoweredLiftAircraft | Airship => None,
     }
 }
 
@@ -253,7 +320,8 @@ mod tests {
 
     /// A check of this type with this outcome, in entry `e`: a flight test's
     /// for the private pilot licence, as a flight test has no outcome of
-    /// its own, and a flight review's for each aeroplane class rating, as it
+    /// its own, which counts for the single-engine aeroplane class rating
+    /// only; and a flight review's for each aeroplane class rating, as it
     /// has none either, so that its aircraft's class decides which it
     /// counts for.
     fn checked(on: Date, check_type: CheckType, outcome: CheckOutcome) -> Assessment {
@@ -497,23 +565,126 @@ mod tests {
         assert_eq!(result(Sea, &single_engine(), &[no_type]).expiry, None);
     }
 
-    /// Until au-casa#69 reads which, a flight test passed for any of its
-    /// purposes is taken as passed. One with an outcome of its own, which
-    /// it does not have, is not.
+    /// A flight test passed for these purposes, in entry `e`.
+    fn tested(purposes: &[(CheckPurpose, CheckOutcome)]) -> Assessment {
+        assessed("a", ON, "e", flight_test(purposes))
+    }
+
+    /// Whether a flight test passed for `purpose`, in entry `e` flown in
+    /// `designator`, gives `class_rating` a flight review.
+    fn renews(class_rating: AircraftClassRating, designator: &str, purpose: CheckPurpose) -> bool {
+        let test = tested(&[(purpose, CheckOutcome::Passed)]);
+        result(class_rating, &[flown("e", ON, designator)], &[test]).is_current()
+    }
+
+    /// "Passes the flight test for the rating" (reg 61.745(3)(a)).
     #[test]
-    fn a_flight_test_is_passed_when_any_of_its_purposes_is() {
+    fn a_flight_test_for_the_class_rating_counts() {
+        use CheckPurpose::{MultiEngineAeroplaneClassRating, SingleEngineAeroplaneClassRating};
+        assert!(renews(Sea, "C172", SingleEngineAeroplaneClassRating));
+        assert!(renews(Mea, "PA44", MultiEngineAeroplaneClassRating));
+    }
+
+    /// A flight test for another class rating is not the flight test for
+    /// this one, even in an aircraft of this one's class.
+    #[test]
+    fn a_flight_test_for_another_class_rating_does_not_count() {
+        use CheckPurpose::{MultiEngineAeroplaneClassRating, SingleEngineAeroplaneClassRating};
+        assert!(!renews(Sea, "C172", MultiEngineAeroplaneClassRating));
+        assert!(!renews(Mea, "PA44", SingleEngineAeroplaneClassRating));
+    }
+
+    /// A pilot licence's flight test, or a category rating's for an
+    /// existing licence, in an aircraft of a single-engine class is taken to
+    /// meet that class rating's flight test (Part 61 MOS, Schedule 5,
+    /// Appendices L.1 to L.3, clause 1.2), and so is a flight review for it;
+    /// the multi-engine aeroplane class rating's appendix (L.5) says no such
+    /// thing.
+    #[test]
+    fn a_licence_flight_test_counts_for_a_single_engine_class_only() {
+        use AircraftClassRating::SingleEngineHelicopter as Seh;
+        use CheckPurpose::*;
+        for licence in [
+            AirTransportPilotLicence,
+            CommercialPilotLicence,
+            MultiCrewPilotLicence,
+            PrivatePilotLicence,
+            RecreationalPilotLicence,
+        ] {
+            assert!(renews(Sea, "C172", licence), "{licence:?}");
+            assert!(renews(Seh, "R44", licence), "{licence:?}");
+            assert!(!renews(Mea, "PA44", licence), "{licence:?}");
+        }
+        assert!(renews(Sea, "C172", AeroplaneCategoryRating));
+        assert!(renews(Seh, "R44", HelicopterCategoryRating));
+        assert!(!renews(Mea, "PA44", AeroplaneCategoryRating));
+        // The flight test for a licence with another category rating.
+        assert!(!renews(Sea, "C172", HelicopterCategoryRating));
+    }
+
+    /// "Passes the flight test for an operational rating in an aircraft of
+    /// the class" (reg 61.745(3)(b)); an operational endorsement's is not
+    /// one.
+    #[test]
+    fn a_flight_test_for_an_operational_rating_counts() {
+        use CheckPurpose::{InstructorRating, InstrumentRating, NightVfrRating};
+        for rating in [InstrumentRating, InstructorRating, NightVfrRating] {
+            assert!(renews(Mea, "PA44", rating), "{rating:?}");
+            assert!(renews(Sea, "C172", rating), "{rating:?}");
+        }
+        assert!(!renews(
+            Mea,
+            "PA44",
+            CheckPurpose::MultiEngineAeroplaneInstrumentEndorsement
+        ));
+    }
+
+    /// A flight test counts when it was passed for a purpose that counts,
+    /// whatever its other purposes' outcomes; one with an outcome of its
+    /// own, which it does not have, does not.
+    #[test]
+    fn a_flight_test_counts_by_the_outcome_of_a_purpose_that_counts() {
         use CheckOutcome::{Failed, Passed};
         use CheckPurpose::{InstrumentRating, MultiEngineAeroplaneClassRating as Class};
-        let test = |information| assessed("a", ON, "e", information);
-        let partly = test(flight_test(&[(Class, Passed), (InstrumentRating, Failed)]));
-        assert!(result(Sea, &single_engine(), &[partly]).is_current());
-        let failed = test(flight_test(&[(Class, Failed), (InstrumentRating, Failed)]));
-        assert!(!result(Sea, &single_engine(), &[failed]).is_current());
-        let outcome_only = test(AssessmentInformation {
-            outcome: Some(Passed),
-            ..flight_test(&[])
-        });
-        assert!(!result(Sea, &single_engine(), &[outcome_only]).is_current());
+        let multi_engine = [flown("e", ON, "PA44")];
+        let partly = tested(&[(Class, Passed), (InstrumentRating, Failed)]);
+        assert!(result(Mea, &multi_engine, &[partly]).is_current());
+        let failed = tested(&[(Class, Failed), (InstrumentRating, Failed)]);
+        assert!(!result(Mea, &multi_engine, &[failed]).is_current());
+        let outcome_only = assessed(
+            "a",
+            ON,
+            "e",
+            AssessmentInformation {
+                outcome: Some(Passed),
+                ..flight_test(&[])
+            },
+        );
+        assert!(!result(Mea, &multi_engine, &[outcome_only]).is_current());
+    }
+
+    /// A multi-engine aeroplane class rating's flight test renews the
+    /// requirement for flying single-engine aeroplanes through the
+    /// multi-engine rating's review (reg 61.375(4)), not through the
+    /// single-engine rating's own.
+    #[test]
+    fn a_multi_engine_test_renews_flying_single_engine_aeroplanes_through_its_own_review() {
+        let entries = [entry(aeroplane("s", ON)), entry(flown("e", ON, "PA44"))];
+        let test = tested(&[(
+            CheckPurpose::MultiEngineAeroplaneClassRating,
+            CheckOutcome::Passed,
+        )]);
+        let review = |class_rating| {
+            let mut check = FlightReview::new(REFERENCE, class_rating, &entries);
+            check.accept_assessment(&test);
+            check.result()
+        };
+        let (single_engine, multi_engine) = (review(Sea), review(Mea));
+        assert!(!single_engine.is_current());
+        assert!(multi_engine.is_current());
+        let r = either(single_engine, multi_engine);
+        assert!(r.is_current());
+        assert_eq!(r.qualifying_assessments, [AssessmentId::new("a")]);
     }
 
     /// An answer that does not apply is dropped, not counted: a flight
