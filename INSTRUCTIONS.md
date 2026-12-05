@@ -234,7 +234,12 @@ to the trait.
   window opening on the 1st of the month; for the flight review every check
   of reg 61.745(3) renews (a flight review only when it was for the class
   rating, "a flight review for the rating", reg 61.745(1), so not one for
-  the night VFR rating only), for the instrument proficiency check only an
+  the night VFR rating only; a flight test only when passed for the class
+  rating, for an operational rating, or, in a single-engine aeroplane,
+  helicopter or gyroplane, for a pilot licence or its category rating,
+  which the Part 61 Manual of Standards takes as the class rating's flight
+  test, Schedule 5, Appendices L.1 to L.3, clause 1.2, au-casa#69; not
+  (3)(c) or (3)(d), which nothing records), for the instrument proficiency check only an
   instrument proficiency check does), and
   share `currency/renewal.rs` for that chaining (au-casa#54).
   Regulations whose checks differ only in their figures, in whether
