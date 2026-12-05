@@ -52,8 +52,9 @@ const REQUIRED: usize = 1;
 /// A check counts when CASA's information on the assessment records it as
 /// passed for something reg 61.745(3) takes as a completed flight review
 /// for the rating ([`passed`]: a flight test, for the rating, an
-/// operational rating or, in a single-engine class, a pilot licence; a
-/// flight review, for the rating, as it
+/// operational rating or, in a single-engine class, a pilot licence or a
+/// category rating of the class's category for an existing licence (reg
+/// 61.730(3)); a flight review, for the rating, as it
 /// may be for another rating only), as a check that reg 61.745(3) takes as
 /// a completed flight review ([`satisfies_flight_review`]), and it was
 /// conducted "in an aircraft of the class covered by the rating" (reg
@@ -221,11 +222,14 @@ fn passed(information: &AssessmentInformation, class_rating: AircraftClassRating
 /// 61.061), as [`CheckPurpose`] has no type ratings; and a class rating's
 /// flight test in an approved flight simulator (reg 61.245(1)(b)(ii)), or a
 /// proficiency check in an approved flight simulation training device
-/// ((e)(ii)), since a session's check does not count. Not read either: reg
-/// 61.745(4), that (a) does not apply if the holder was taken to have met
-/// the requirements for the grant of the rating under reg 61.480(3), as
-/// nothing records how a rating was granted; to be revisited when
-/// something does.
+/// ((e)(ii)), since a session's check does not count.
+///
+/// Not read, and this one can over-report: reg 61.745(4), that (a) "does
+/// not apply if the holder was taken to have met the requirements for the
+/// grant of the rating under subregulation 61.480(3)". Nothing records how
+/// a rating was granted, so a holder whose class rating came that way is
+/// shown a review from a later pilot licence's flight test, which (4) says
+/// is not one for them, until the record says how a rating was granted.
 fn reviews(purpose: CheckPurpose, class_rating: AircraftClassRating) -> bool {
     purpose == CheckPurpose::class_rating(class_rating)
         || purpose.kind() == PurposeKind::OperationalRating
@@ -316,7 +320,8 @@ mod tests {
 
     /// A check of this type with this outcome, in entry `e`: a flight test's
     /// for the private pilot licence, as a flight test has no outcome of
-    /// its own, and a flight review's for each aeroplane class rating, as it
+    /// its own, which counts for the single-engine aeroplane class rating
+    /// only; and a flight review's for each aeroplane class rating, as it
     /// has none either, so that its aircraft's class decides which it
     /// counts for.
     fn checked(on: Date, check_type: CheckType, outcome: CheckOutcome) -> Assessment {
