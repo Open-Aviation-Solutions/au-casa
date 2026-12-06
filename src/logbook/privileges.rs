@@ -30,7 +30,7 @@ use super::currency::{
     ProficiencyCheckFor, TakeOffsOrLandings, CATEGORIES,
 };
 use super::licence_titles::{holds_pilot_licence_in, pilot_licences_in};
-use super::medicals::any_class;
+use super::medicals::{any_class, class_1_only};
 use super::ratings_and_endorsements::class_rating_id;
 use super::{category_id, class_id, class_name, term};
 use crate::aircraft::{AircraftCategory, AircraftClassRating};
@@ -125,6 +125,16 @@ impl Held {
         } else {
             Vec::new()
         }
+    }
+
+    /// Whether the only pilot licence held, in any category, is the
+    /// multi-crew pilot licence (reg 61.010, 61.415).
+    fn only_licence_is_multi_crew(&self) -> bool {
+        CATEGORIES
+            .into_iter()
+            .flat_map(|category| pilot_licences_in(&self.0, category))
+            .collect::<Vec<_>>()
+            == [FlightCrewLicence::MultiCrew]
     }
 
     /// The VFR privileges' first part: "As co-pilot" where the only pilot
@@ -350,24 +360,33 @@ impl Held {
 /// Each lists a class 1 or a class 2 medical certificate, any one of them
 /// (regs 61.405(1)(a), 61.410(1)(a)): a commercial operation's need for a
 /// class 1 (reg 61.415(1)) is not shown, as the privileges are not split by
-/// operation yet (au-casa#154).
+/// operation yet (au-casa#154). A pilot whose only licence is the multi-crew
+/// pilot licence needs a class 1 for every privilege (reg 61.415(1), (2)),
+/// so each lists a class 1 alone (au-casa#159).
 pub(super) fn privileges_for(held: &BTreeSet<TermId>) -> Vec<Privilege> {
     let held = Held(with_implied(held));
+    let medicals = if held.only_licence_is_multi_crew() {
+        class_1_only()
+    } else {
+        any_class()
+    };
     let vfr = held.vfr_aircraft();
     vfr.iter()
         .map(|aircraft| held.by_day(*aircraft))
         .chain(vfr.iter().map(|aircraft| held.at_night(*aircraft)))
         .chain(CATEGORIES.map(|category| held.under_the_ifr(category)))
         .flatten()
-        .map(|privilege| privilege.with_medicals(any_class()))
+        .map(|privilege| privilege.with_medicals(medicals.clone()))
         .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use logbook_shared_kernel::RequirementId;
+    use rstest::rstest;
 
     use super::*;
+    use crate::logbook::casa;
     use crate::logbook::currency::requirements_for;
     use crate::logbook::ratings_and_endorsements::ratings_and_endorsements;
 
@@ -497,7 +516,8 @@ mod tests {
             assert!(
                 privileges
                     .iter()
-                    .all(|privilege| privilege.medicals == any_class()),
+                    .all(|privilege| privilege.medicals == any_class()
+                        || privilege.medicals == class_1_only()),
                 "{ids}"
             );
         }
@@ -700,6 +720,33 @@ at-night-under-the-vfr|aeroplane
             ""
         )
         .contains("As pilot in command or co-pilot"));
+    }
+
+    /// Reg 61.415(2) lets a class 2 serve only a holder of a commercial or air
+    /// transport pilot licence, so a pilot whose only licence is the
+    /// multi-crew pilot licence has no privilege a class 2 satisfies, and
+    /// one who also holds either does (au-casa#159).
+    #[rstest]
+    #[case::only_the_multi_crew_licence("multi-crew-aeroplane", false)]
+    #[case::with_an_instrument_rating("multi-crew-aeroplane instrument-rating", false)]
+    #[case::with_a_commercial_licence("multi-crew-aeroplane commercial-aeroplane", true)]
+    #[case::with_an_air_transport_licence("multi-crew-aeroplane air-transport-aeroplane", true)]
+    fn a_class_2_serves_the_multi_crew_licence_only_with_another_licence(
+        #[case] ids: &str,
+        #[case] class_2_serves: bool,
+    ) {
+        let privileges = privileges_for(&held(ids));
+        assert!(!privileges.is_empty());
+        let class_2 = (casa(), TermId::new("class-2-medical-certificate"));
+        let class_1 = (casa(), TermId::new("class-1-medical-certificate"));
+        for privilege in &privileges {
+            assert!(privilege.medicals.contains(&class_1), "{ids}");
+            assert_eq!(
+                privilege.medicals.contains(&class_2),
+                class_2_serves,
+                "{ids}"
+            );
+        }
     }
 
     /// Each operation under the IFR is a part, on what every part rests on

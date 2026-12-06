@@ -524,6 +524,14 @@ of a commercial, multi-crew or air transport pilot licence needs a class 1
 transport pilot licence holder in an activity a private pilot licence would
 authorise (reg 61.415(2)). The privileges are not split by operation, so a
 class 2 reads as enough for every privilege; au-casa#154 closes this.
+**The exception (au-casa#159):** where the only pilot licence held, in any
+category, is the multi-crew pilot licence, every privilege lists a class 1
+alone (`class_1_only`), as reg 61.415(2) lets a class 2 serve only a holder of
+a commercial or air transport pilot licence. It is the privileges that name
+the medicals that satisfy them, and `medical_in_force` is given a medical and
+a privilege, not the licences held, so the rule is in `privileges_for`, not
+in `medical_in_force`; a host that records only a class 2 finds no medical in
+force for any of that pilot's privileges.
 
 A medical's id is its Part 61 name in lower case joined by `-`
 (`class-1-medical-certificate`, `class-2-medical-certificate`), and a host

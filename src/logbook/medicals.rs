@@ -67,6 +67,16 @@ pub(super) fn any_class() -> Vec<(AuthorityId, TermId)> {
         .collect()
 }
 
+/// What every privilege lists for a pilot whose only licence is the
+/// multi-crew pilot licence: a class 1 medical certificate alone, since reg
+/// 61.415(2) lets a class 2 serve only a holder of a commercial or air
+/// transport pilot licence (au-casa#159). The privileges name the medicals
+/// that satisfy them, and `medical_in_force` is given no licence, so a class
+/// 2 is left out here, and a host finds no medical in force for it.
+pub(super) fn class_1_only() -> Vec<(AuthorityId, TermId)> {
+    vec![(casa(), TermId::new(CLASS_1))]
+}
+
 /// Whether `held`, one of CASA's class 1 or class 2 medical certificates, is
 /// in force on `on`: on any day up to and including its printed expiry date,
 /// as it "remains in force for the period set out in the certificate" (reg
@@ -150,6 +160,12 @@ mod tests {
             .map(|medical| (casa(), medical.term().id.clone()))
             .collect();
         assert_eq!(any_class(), listed);
+    }
+
+    #[test]
+    fn a_multi_crew_pilot_licence_alone_is_met_by_the_class_1_only() {
+        assert_eq!(class_1_only(), [(casa(), TermId::new(CLASS_1))]);
+        assert!(any_class().contains(&class_1_only()[0]));
     }
 
     #[rstest]
