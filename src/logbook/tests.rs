@@ -497,7 +497,7 @@ const GUIDANCE_KEYS: [&str; 3] = [
     "course_deviation_indicator_operation",
 ];
 
-/// A DME or GNSS arrival is an instrument approach operation (Table 61.935,
+/// A DME or GNSS arrival procedure is an instrument approach operation (Table 61.935,
 /// item 20), recorded as an approach, so the guidance operations apply to an
 /// entry that records only one, at no aerodrome.
 #[test]

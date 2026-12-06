@@ -128,7 +128,7 @@ const KEYS: [&str; 6] = [
 /// operations were conducted "using distance measuring equipment or a global
 /// navigation satellite system" (Table 61.935, item 20), not also recorded in
 /// the entry's approaches. Version 3 records each as an approach of CASA's
-/// type "DME or GNSS arrival" instead (au-casa#153).
+/// type "DME or GNSS arrival procedure" instead (au-casa#153).
 const DME_OR_GNSS_ARRIVALS: &str = "dme_or_gnss_arrivals";
 
 /// Version 2's keys: every key of version 3 and `dme_or_gnss_arrivals`, each
@@ -170,7 +170,7 @@ pub(crate) enum EntryMigrationError {
     #[error(
         "CASA's information on an entry counts {0} DME or GNSS arrivals under \
          \"dme_or_gnss_arrivals\", which version 3 records as approaches of the type \
-         \"DME or GNSS arrival\" instead: record each as an approach, remove the count, \
+         \"DME or GNSS arrival procedure\" instead: record each as an approach, remove the count, \
          and bring the record up to date again"
     )]
     ArrivalsCounted(u64),

@@ -181,7 +181,7 @@ answers one such question:
   every flight, and is not required: an unanswered flight is not one, and
   the pilot answers it for a flight stored before it was asked; the azimuth
   guidance and course deviation indicator operations apply to an entry that
-  records an approach (`Condition::AnyApproach`), a DME or GNSS arrival
+  records an approach (`Condition::AnyApproach`), a DME or GNSS arrival procedure
   among them, as each operation is "an instrument approach operation", and
   the checks of regs 61.870(6) and (7) count an answer only on an entry with
   an approach they read (not only another authority's type); no

@@ -439,7 +439,8 @@ impl LicensingAuthority for Casa {
     /// does: whether the device was an approved flight simulation training
     /// device applies to a session, whether it was a cross-country flight
     /// to a flight, the two guidance operations to an entry
-    /// with an approach (a DME or GNSS arrival is recorded as one), the
+    /// with an approach (a DME or GNSS arrival procedure is recorded as
+    /// one), the
     /// route to a pilot in command under supervision, and whether the person
     /// was receiving flight training on the instructor's route.
     fn questions_for(&self, record: Record) -> Questions {
