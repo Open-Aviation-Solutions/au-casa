@@ -55,9 +55,9 @@ use logbook_shared_kernel::{
     AircraftCharacteristic, AircraftDescription, Assessment, AuthorityId,
     AuthoritySpecificInformation, AuthorityTotal, Classification, Condition, CurrencyResult,
     DateRange, Entry, EntryField, Grant, HeldMedical, LicenceProblem, LicenceTitleId,
-    LicenceTitleTerm, LicensingAuthority, Logbook, MedicalTerm, MigrationRefused, Privilege,
-    PrivilegeId, Problem, ProblemAt, ProblemKind, Questions, Record, ReferenceNumberTerm,
-    Requirement, RequirementId, Subject, Term, TermId,
+    LicenceTitleTerm, LicensingAuthority, Logbook, MedicalCaution, MedicalTerm, MigrationRefused,
+    Privilege, PrivilegeId, Problem, ProblemAt, ProblemKind, Questions, Record,
+    ReferenceNumberTerm, Requirement, RequirementId, Subject, Term, TermId,
 };
 use time::Date;
 
@@ -249,6 +249,22 @@ impl LicensingAuthority for Casa {
         ratings_and_endorsements::licence_problems(titles, ratings_and_endorsements)
     }
 
+    /// One caution when the holder of a commercial or air transport pilot
+    /// licence has a class 2 medical certificate in force on `on` and no
+    /// class 1 (regs 61.415(1), (2)), naming the air transport pilot licence
+    /// when both are held. The date of birth is not read. See
+    /// `logbook::medicals`.
+    fn medical_cautions(
+        &self,
+        titles: &[LicenceTitleId],
+        medicals: &[HeldMedical],
+        on: Date,
+        date_of_birth: Date,
+    ) -> Vec<MedicalCaution> {
+        let _ = date_of_birth;
+        medicals::medical_cautions(titles, medicals, on)
+    }
+
     /// For a flight test, each purpose passed gives its grant, in the order
     /// of the purposes, each once: a pilot licence, its title for the
     /// category of the flight's aircraft, as `licence_titles` lists it
@@ -332,8 +348,8 @@ impl LicensingAuthority for Casa {
     /// On any day up to and including the printed expiry date (reg
     /// 67.205(2), (3)), whatever the privilege, as no step-down from class 1
     /// to class 2 was found in Part 67; the date of birth is not read. A
-    /// commercial operation's need for a class 1 (reg 61.415(1)) is not
-    /// shown yet (au-casa#154).
+    /// commercial operation's need for a class 1 (reg 61.415(1)) is given by
+    /// `medical_cautions`, not here (au-casa#154).
     fn medical_in_force(
         &self,
         held: &HeldMedical,
