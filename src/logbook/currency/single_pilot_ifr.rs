@@ -13,6 +13,8 @@ use logbook_shared_kernel::{
 };
 use time::Date;
 
+use super::instrument_approaches::operations;
+
 /// "Within the previous 6 months" (reg 61.875(1)), in calendar months.
 const WINDOW_MONTHS: u32 = 6;
 const REQUIRED: usize = 1;
@@ -53,7 +55,11 @@ struct Logged {
 ///   co-pilot. Multi-crew operations are not recorded otherwise;
 /// - **at least one hour**: the flight time of all the pilot's entries for
 ///   it, since one flown in two capacities has two;
-/// - **an approach**: recorded on one of those entries.
+/// - **an approach**: recorded on one of those entries, of one of ICAO's
+///   types or CASA's DME or GNSS arrival, as reg 61.870 counts them
+///   ([`operations`]); not of another authority's type, which CASA does
+///   not know. The arrival counts, as Table 61.935, item 20 calls it "an
+///   instrument approach operation" (au-casa#153).
 ///
 /// Each is decided for the flight or session, grouped by the kernel's
 /// [`SubjectId`] (which keeps a flight and a session of the same id apart),
@@ -98,7 +104,7 @@ impl EntryAccumulator for SinglePilotIfr {
             .with_approach
             .as_ref()
             .is_none_or(|other| entry.id() < other);
-        if reports && !entry.approaches().is_empty() {
+        if reports && operations(entry).next().is_some() {
             logged.with_approach = Some(entry.id().clone());
         }
     }
@@ -122,12 +128,14 @@ impl CurrencyCheck for SinglePilotIfr {
 #[cfg(test)]
 mod tests {
     use icao_shared_kernel::FlightDuration;
-    use logbook_shared_kernel::{ApproachType, EntryParts, Expiry, Subject};
+    use logbook_shared_kernel::{ApproachType, AuthorityId, EntryParts, Expiry, Subject};
     use time::macros::date;
     use uuid::Uuid;
 
     use super::*;
-    use crate::logbook::test_support::{aeroplane, approach, entry, sailplane, simulated};
+    use crate::logbook::test_support::{
+        aeroplane, approach, arrival, arrival_of, entry, sailplane, simulated,
+    };
 
     const REFERENCE: Date = date!(2026 - 09 - 28);
     const ON: Date = date!(2026 - 06 - 01);
@@ -374,6 +382,19 @@ mod tests {
             ..qualifying("a", ON, 1)
         };
         assert!(!result(&[e]).is_current());
+    }
+
+    /// CASA's DME or GNSS arrival is an approach for it; another authority's
+    /// type, which CASA does not know, is not.
+    #[test]
+    fn an_arrival_is_an_approach_and_another_authoritys_type_is_not() {
+        let with = |approach| EntryParts {
+            approaches: vec![approach],
+            ..qualifying("a", ON, 1)
+        };
+        assert!(result(&[with(arrival())]).is_current());
+        let other = AuthorityId::new("NZ", "CAA").unwrap();
+        assert!(!result(&[with(arrival_of(other))]).is_current());
     }
 
     /// "Or simulated flight": whether the device was approved is
