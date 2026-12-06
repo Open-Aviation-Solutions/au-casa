@@ -14,14 +14,16 @@
 //! overseas medical certificate (reg 61.300). The class 3 is for air traffic
 //! controllers.
 
-use icao_shared_kernel::{LicenceTitle, MedicalAssessmentClass};
+use icao_shared_kernel::MedicalAssessmentClass;
 use logbook_shared_kernel::{
     AuthorityId, HeldMedical, LicenceTitleId, MedicalCaution, MedicalDate, MedicalTerm,
     PrivilegeId, TermId,
 };
 use time::Date;
 
+use super::licence_titles::titles_with_part61_terms;
 use super::{casa, term};
+use crate::FlightCrewLicence;
 
 /// The class 1 medical certificate's id, which a host may keep.
 const CLASS_1: &str = "class-1-medical-certificate";
@@ -97,29 +99,33 @@ fn in_force(held: &HeldMedical, on: Date) -> bool {
 }
 
 /// The caution for the holder of a commercial or air transport pilot licence
-/// who has a class 2 medical certificate in force on `on` and no class 1: a
-/// class 2 serves only for what a private pilot licence would authorise (reg
+/// (reg 61.010, under any category rating, the gyroplane's included) who has
+/// a class 2 medical certificate in force on `on` and no class 1: a class 2
+/// serves only for what a private pilot licence would authorise (reg
 /// 61.415(2)), and the licence's other privileges need a class 1 (reg
 /// 61.415(1)). One caution, naming the air transport pilot licence when both
 /// licences are held. None with a class 1 in force, whatever else is held,
 /// with no such licence, or with no class 2 in force.
 ///
-/// A recreational aviation medical practitioner's certificate (reg
-/// 61.415(3)) is not handled: it is not listed as a medical. The multi-crew
-/// pilot licence alone is not cautioned: it is au-casa#159.
+/// Not handled: a recreational aviation medical practitioner's certificate
+/// (reg 61.415(3)), which is not listed as a medical, and a medical exemption
+/// (reg 61.415(1)(b)), as au-casa does not list exemptions as medicals. A
+/// multi-crew pilot licence's need for a class 1 is shown through the
+/// privileges (au-casa#159), not by this caution, which names only the
+/// commercial or air transport pilot licence held with it.
 pub(super) fn medical_cautions(
     titles: &[LicenceTitleId],
     medicals: &[HeldMedical],
     on: Date,
 ) -> Vec<MedicalCaution> {
-    let holds = |matches: fn(&LicenceTitle) -> bool| {
-        titles
-            .iter()
-            .any(|title| matches!(title, LicenceTitleId::Annex1(title) if matches(title)))
-    };
-    let licence = if holds(|title| matches!(title, LicenceTitle::AirlineTransport(_))) {
+    let licences: Vec<FlightCrewLicence> = titles_with_part61_terms()
+        .into_iter()
+        .filter(|(id, _)| titles.contains(id))
+        .map(|(_, part61)| part61.licence)
+        .collect();
+    let licence = if licences.contains(&FlightCrewLicence::AirTransport) {
         "ATPL"
-    } else if holds(|title| matches!(title, LicenceTitle::Commercial(_))) {
+    } else if licences.contains(&FlightCrewLicence::Commercial) {
         "CPL"
     } else {
         return Vec::new();
@@ -146,11 +152,12 @@ pub(super) fn medical_cautions(
 mod tests {
     use std::collections::BTreeMap;
 
-    use icao_shared_kernel::{AirlineTransportCategory, PrivateOrCommercialCategory};
+    use icao_shared_kernel::{AirlineTransportCategory, LicenceTitle, PrivateOrCommercialCategory};
     use rstest::rstest;
     use time::macros::date;
 
     use super::*;
+    use crate::NationalTitle;
 
     fn held(authority: AuthorityId, medical: &str, expiry: Option<Date>) -> HeldMedical {
         HeldMedical::new(
@@ -246,6 +253,16 @@ mod tests {
         titles.into_iter().map(LicenceTitleId::Annex1).collect()
     }
 
+    fn gyroplane(title: NationalTitle) -> LicenceTitleId {
+        titles_with_part61_terms()
+            .into_iter()
+            .find(|(id, part61)| {
+                matches!(id, LicenceTitleId::National(_)) && *part61 == title.part61_term()
+            })
+            .map(|(id, _)| id)
+            .unwrap()
+    }
+
     fn cpl() -> LicenceTitle {
         LicenceTitle::Commercial(PrivateOrCommercialCategory::Aeroplane)
     }
@@ -263,18 +280,15 @@ mod tests {
     }
 
     #[rstest]
-    #[case::a_cpl_holder(vec![cpl()], "CPL")]
-    #[case::an_atpl_holder(vec![atpl()], "ATPL")]
-    #[case::both_naming_the_atpl(vec![cpl(), atpl()], "ATPL")]
+    #[case::a_cpl_holder(titles([cpl()]), "CPL")]
+    #[case::an_atpl_holder(titles([atpl()]), "ATPL")]
+    #[case::both_naming_the_atpl(titles([cpl(), atpl()]), "ATPL")]
+    #[case::a_cpl_with_the_gyroplane_rating(vec![gyroplane(NationalTitle::CommercialGyroplane)], "CPL")]
     fn a_class_2_in_force_and_no_class_1_is_cautioned_naming_the_licence(
-        #[case] held_titles: Vec<LicenceTitle>,
+        #[case] held_titles: Vec<LicenceTitleId>,
         #[case] name: &str,
     ) {
-        let cautions = medical_cautions(
-            &titles(held_titles),
-            &[held(casa(), CLASS_2, Some(CURRENT))],
-            ON,
-        );
+        let cautions = medical_cautions(&held_titles, &[held(casa(), CLASS_2, Some(CURRENT))], ON);
         assert_eq!(
             texts(cautions.clone()),
             [format!(
@@ -322,6 +336,11 @@ mod tests {
             LicenceTitle::MultiCrew,
         ]);
         assert!(medical_cautions(&no_commercial, &medicals, ON).is_empty());
+        let gyroplanes = [
+            gyroplane(NationalTitle::PrivateGyroplane),
+            gyroplane(NationalTitle::RecreationalGyroplane),
+        ];
+        assert!(medical_cautions(&gyroplanes, &medicals, ON).is_empty());
         assert!(medical_cautions(&[], &medicals, ON).is_empty());
     }
 }
