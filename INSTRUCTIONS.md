@@ -131,6 +131,11 @@ answers one such question:
   checks"), which of them apply to what a pilot holds (`requirements_for`), the
   privileges of what is held, each part with the requirements it rests on
   (`privileges_for`, in `logbook::privileges`; see "Privileges"), the
+  name for the reference number it knows a pilot by (`reference_number`: "ARN",
+  au-casa#152, with where CASA says a pilot gets one: printed on the licence, or
+  applied for in myCASA and emailed for a pilot without one, from CASA's
+  glossary and its page on individual ARNs, read 6 December 2026; where an
+  existing ARN is looked up is not said there, so the help does not say), the
   medicals it lists and when one is in force (`medicals` and
   `medical_in_force`, in `logbook::medicals`; see "Medicals"), what a
   passed flight test granted (`grants_from`, in `logbook::grants`,
