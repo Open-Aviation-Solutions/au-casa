@@ -35,7 +35,7 @@ pub(super) fn is_3d(approach: &Approach) -> bool {
 }
 
 /// The entry's approaches that reg 61.870 counts as instrument approach
-/// operations: each of ICAO's types, and CASA's DME or GNSS arrival ("an
+/// operations: each of ICAO's types, and CASA's DME or GNSS arrival procedure ("an
 /// instrument approach operation using distance measuring equipment or a
 /// global navigation satellite system", Table 61.935, item 20), whatever the
 /// flight rules: reg 61.870 counts instrument approach operations

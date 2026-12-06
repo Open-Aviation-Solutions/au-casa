@@ -322,7 +322,7 @@ impl LicensingAuthority for Casa {
         })
     }
 
-    /// The DME or GNSS arrival (Table 61.935, item 20), which the checks of
+    /// The DME or GNSS arrival procedure (Table 61.935, item 20), which the checks of
     /// reg 61.870(2) to (4) count as an instrument approach operation: see
     /// `logbook::approach_types`.
     fn approach_types(&self) -> Vec<Term> {

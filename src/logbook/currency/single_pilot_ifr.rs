@@ -56,7 +56,7 @@ struct Logged {
 /// - **at least one hour**: the flight time of all the pilot's entries for
 ///   it, since one flown in two capacities has two;
 /// - **an approach**: recorded on one of those entries, of one of ICAO's
-///   types or CASA's DME or GNSS arrival, as reg 61.870 counts them
+///   types or CASA's DME or GNSS arrival procedure, as reg 61.870 counts them
 ///   ([`operations`]); not of another authority's type, which CASA does
 ///   not know. The arrival counts, as Table 61.935, item 20 calls it "an
 ///   instrument approach operation" (au-casa#153).
@@ -384,7 +384,7 @@ mod tests {
         assert!(!result(&[e]).is_current());
     }
 
-    /// CASA's DME or GNSS arrival is an approach for it; another authority's
+    /// CASA's DME or GNSS arrival procedure is an approach for it; another authority's
     /// type, which CASA does not know, is not.
     #[test]
     fn an_arrival_is_an_approach_and_another_authoritys_type_is_not() {
