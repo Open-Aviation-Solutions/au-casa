@@ -516,6 +516,16 @@ fn arrivals_are_asked_about_as_approaches_are(#[case] answers: Value, #[case] ex
     assert_eq!(applicable, expected);
 }
 
+/// CASA declares one approach type of its own, the DME or GNSS arrival, by
+/// an id a host may keep.
+#[test]
+fn casa_declares_the_dme_or_gnss_arrival() {
+    let types = Casa::new().approach_types();
+    let ids: Vec<_> = types.iter().map(|term| term.id.as_str()).collect();
+    assert_eq!(ids, ["dme-or-gnss-arrival"]);
+    assert_eq!(types[0].name, "DME or GNSS arrival");
+}
+
 /// The host drops an answer to a question that no longer applies to the
 /// entry, and keeps one to a question that still does.
 #[test]

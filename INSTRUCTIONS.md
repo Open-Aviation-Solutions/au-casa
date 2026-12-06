@@ -187,7 +187,17 @@ answers one such question:
   operations, which apply to an entry that records an approach or a DME or
   GNSS arrival (`Condition::Any` of `AnyApproach` and a `CountAtLeast` of
   one on the arrivals), as an arrival is an instrument approach operation
-  too; the exclusion is no format change: the count was always meant as reg 61.870(2)'s operations, narrowing it only rules out counting one operation twice, and no stored answer existed when 0.11.0 released it); and the problems with the
+  too; the exclusion is no format change: the count was always meant as reg 61.870(2)'s operations, narrowing it only rules out counting one operation twice, and no stored answer existed when 0.11.0 released it); the approach type it declares
+  beyond ICAO's (`approach_types`, in `logbook::approach_types`, au-casa#153,
+  pilot-logbook#325): the DME or GNSS arrival (Table 61.935, item 20,
+  "Approach – DME or GNSS arrival procedure"), "an instrument approach
+  operation" that no ICAO type stands behind, so it has no 2D or 3D class
+  of the kernel's; regs 61.870(2) and (3) count it as an instrument
+  approach operation and reg 61.870(4) as a 2D one, as they count the
+  arrivals, with or without an aerodrome, matched on both the approach's
+  `authority` and its `id`; an approach of another authority's type is
+  counted by none of reg 61.870's checks, as CASA does not know what it
+  is; and the problems with the
   answers (`problems_for`): information it cannot read, so that the host
   does not stamp and save it, reg 61.095(3)(b)'s "the person is not
   receiving flight training", where that question applies, and an
@@ -573,6 +583,9 @@ holds the first two to the stored names):
 - A total that is a category's or a class's time has that term's id; the
   others are `simulated-flight-time`, `solo-flight-time` and
   `cross-country-flight-time`.
+- An approach type's (`approach_types`) is its Part 61 name in lower case
+  joined by `-`: `dme-or-gnss-arrival`, named "DME or GNSS arrival". A host
+  stores it on an entry's approach, so it does not change.
 
 ## Reading Part 61 for licences and category ratings
 
