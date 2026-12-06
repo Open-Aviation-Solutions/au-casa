@@ -523,15 +523,25 @@ of a commercial, multi-crew or air transport pilot licence needs a class 1
 (reg 61.415(1)), and a class 2 is enough only for a commercial or air
 transport pilot licence holder in an activity a private pilot licence would
 authorise (reg 61.415(2)). The privileges are not split by operation, so a
-class 2 reads as enough for every privilege; au-casa#154 closes this.
-**The exception (au-casa#159):** where the only pilot licence held, in any
-category, is the multi-crew pilot licence, every privilege lists a class 1
-alone (`class_1_only`), as reg 61.415(2) lets a class 2 serve only a holder of
-a commercial or air transport pilot licence. It is the privileges that name
-the medicals that satisfy them, and `medical_in_force` is given a medical and
-a privilege, not the licences held, so the rule is in `privileges_for`, not
-in `medical_in_force`; a host that records only a class 2 finds no medical in
-force for any of that pilot's privileges.
+class 2 reads as enough for the privileges a licence other than the
+multi-crew pilot licence grants; au-casa#154 closes this.
+**The exception (au-casa#159):** a privilege that only the multi-crew pilot
+licence grants, in the privilege's category, lists a class 1 alone
+(`class_1_only`): reg 61.415(1) has it need a class 1, and a class 2 serves
+only a holder of a commercial or air transport pilot licence (reg 61.415(2))
+or a private or recreational pilot licence (regs 61.405, 61.410) for what
+that licence grants. The category is the aeroplane's for the VFR privileges
+and the privilege's own for the IFR. The recreational pilot licence grants
+nothing at night, under the IFR or in a multi-engine aeroplane (regs 61.460,
+61.975(1)(a), 61.885(1)(a)), so with it those privileges still list a class 1
+alone. It is the privileges that name the medicals that satisfy them, and
+`medical_in_force` is given a medical and a privilege, not the licences held,
+so the rule is in `privileges_for` (`Held::medicals_in`), not in
+`medical_in_force`. **Known gap:** which rating grants a privilege within a licence is not read,
+so a private or commercial pilot licence held with the multi-crew pilot
+licence but without a night VFR or instrument rating still counts as granting
+the night privilege, which only the multi-crew pilot licence then grants (reg
+61.375(8)(a)(ii)), and it lists a class 2.
 
 A medical's id is its Part 61 name in lower case joined by `-`
 (`class-1-medical-certificate`, `class-2-medical-certificate`), and a host

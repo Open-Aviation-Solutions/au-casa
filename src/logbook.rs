@@ -324,9 +324,9 @@ impl LicensingAuthority for Casa {
     /// 67.205(2), (3)), whatever the privilege, as no step-down from class 1
     /// to class 2 was found in Part 67; the date of birth is not read. A
     /// commercial operation's need for a class 1 (reg 61.415(1)) is not
-    /// shown yet (au-casa#154). Which medicals a privilege accepts, so that a
-    /// pilot whose only licence is the multi-crew pilot licence needs a class
-    /// 1, is the privilege's own list (au-casa#159).
+    /// shown yet (au-casa#154). Which medicals a privilege accepts, so that
+    /// one only the multi-crew pilot licence grants needs a class 1, is the
+    /// privilege's own list (au-casa#159).
     fn medical_in_force(
         &self,
         held: &HeldMedical,

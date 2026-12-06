@@ -23,7 +23,7 @@
 
 use std::collections::BTreeSet;
 
-use logbook_shared_kernel::{Privilege, PrivilegeId, PrivilegePart, Term, TermId};
+use logbook_shared_kernel::{AuthorityId, Privilege, PrivilegeId, PrivilegePart, Term, TermId};
 
 use super::currency::{
     at_night_on_the_licence, with_implied, CasaRequirement as R, NightVfrFlightReviewFor,
@@ -127,14 +127,31 @@ impl Held {
         }
     }
 
-    /// Whether the only pilot licence held, in any category, is the
-    /// multi-crew pilot licence (reg 61.010, 61.415).
-    fn only_licence_is_multi_crew(&self) -> bool {
-        CATEGORIES
-            .into_iter()
-            .flat_map(|category| pilot_licences_in(&self.0, category))
-            .collect::<Vec<_>>()
-            == [FlightCrewLicence::MultiCrew]
+    /// The medicals any one of which satisfies a privilege in `category`
+    /// (au-casa#159): a class 2 as well as a class 1 only where a licence
+    /// other than the multi-crew pilot licence grants the privilege, since
+    /// reg 61.415(2) lets a class 2 serve only a holder of a commercial or
+    /// air transport pilot licence, and regs 61.405 and 61.410 a recreational
+    /// or private pilot's. The multi-crew pilot licence needs a class 1 (reg
+    /// 61.415(1)). `without_recreational` is for the privileges the
+    /// recreational pilot licence does not grant: at night, under the IFR
+    /// and in a multi-engine aeroplane (regs 61.460, 61.975(1)(a),
+    /// 61.885(1)(a)).
+    fn medicals_in(
+        &self,
+        category: AircraftCategory,
+        without_recreational: bool,
+    ) -> Vec<(AuthorityId, TermId)> {
+        let licences = pilot_licences_in(&self.0, category);
+        let other_licence = licences.iter().any(|licence| {
+            *licence != FlightCrewLicence::MultiCrew
+                && !(without_recreational && *licence == FlightCrewLicence::Recreational)
+        });
+        if other_licence || !licences.contains(&FlightCrewLicence::MultiCrew) {
+            any_class()
+        } else {
+            class_1_only()
+        }
     }
 
     /// The VFR privileges' first part: "As co-pilot" where the only pilot
@@ -360,24 +377,32 @@ impl Held {
 /// Each lists a class 1 or a class 2 medical certificate, any one of them
 /// (regs 61.405(1)(a), 61.410(1)(a)): a commercial operation's need for a
 /// class 1 (reg 61.415(1)) is not shown, as the privileges are not split by
-/// operation yet (au-casa#154). A pilot whose only licence is the multi-crew
-/// pilot licence needs a class 1 for every privilege (reg 61.415(1), (2)),
-/// so each lists a class 1 alone (au-casa#159).
+/// operation yet (au-casa#154). Where only the multi-crew pilot licence
+/// grants a privilege, in its category, it lists a class 1 alone (reg
+/// 61.415(1), (2); au-casa#159): see `Held::medicals_in`.
 pub(super) fn privileges_for(held: &BTreeSet<TermId>) -> Vec<Privilege> {
     let held = Held(with_implied(held));
-    let medicals = if held.only_licence_is_multi_crew() {
-        class_1_only()
-    } else {
-        any_class()
-    };
     let vfr = held.vfr_aircraft();
-    vfr.iter()
-        .map(|aircraft| held.by_day(*aircraft))
-        .chain(vfr.iter().map(|aircraft| held.at_night(*aircraft)))
-        .chain(CATEGORIES.map(|category| held.under_the_ifr(category)))
-        .flatten()
-        .map(|privilege| privilege.with_medicals(medicals.clone()))
-        .collect()
+    let by_day = vfr.iter().filter_map(|aircraft| {
+        let multi_engine = *aircraft == VfrAircraft::Class(MULTI_ENGINE);
+        Some(
+            held.by_day(*aircraft)?
+                .with_medicals(held.medicals_in(AEROPLANE, multi_engine)),
+        )
+    });
+    let at_night = vfr.iter().filter_map(|aircraft| {
+        Some(
+            held.at_night(*aircraft)?
+                .with_medicals(held.medicals_in(AEROPLANE, true)),
+        )
+    });
+    let under_the_ifr = CATEGORIES.into_iter().filter_map(|category| {
+        Some(
+            held.under_the_ifr(category)?
+                .with_medicals(held.medicals_in(category, true)),
+        )
+    });
+    by_day.chain(at_night).chain(under_the_ifr).collect()
 }
 
 #[cfg(test)]
@@ -480,7 +505,10 @@ mod tests {
     /// licence: the requirements the parts rest on are those that apply,
     /// every privilege and part rests on something, each privilege's id is
     /// given once, and nothing held gives nothing; and every privilege lists
-    /// a class 1 or a class 2 medical certificate (au-casa#155).
+    /// a class 1 or a class 2 medical certificate (au-casa#155), both unless
+    /// the multi-crew pilot licence is held, whose privileges
+    /// `a_class_2_serves_a_privilege_only_where_another_licence_grants_it`
+    /// settles.
     #[test]
     fn the_kernels_guarantees_hold_for_what_the_tests_hold() {
         let everything: Vec<String> = ratings_and_endorsements()
@@ -513,13 +541,16 @@ mod tests {
             assert!(parts().all(|part| !part.rests_on.is_empty()), "{ids}");
             let given: BTreeSet<&PrivilegeId> = privileges.iter().map(|p| &p.id).collect();
             assert_eq!(given.len(), privileges.len(), "{ids}");
-            assert!(
-                privileges
-                    .iter()
-                    .all(|privilege| privilege.medicals == any_class()
-                        || privilege.medicals == class_1_only()),
-                "{ids}"
-            );
+            for privilege in &privileges {
+                if ids.contains("multi-crew-aeroplane") {
+                    assert!(
+                        privilege.medicals == any_class() || privilege.medicals == class_1_only(),
+                        "{ids}"
+                    );
+                } else {
+                    assert_eq!(privilege.medicals, any_class(), "{ids}");
+                }
+            }
         }
         assert!(privileges_for(&BTreeSet::new()).is_empty());
     }
@@ -722,31 +753,60 @@ at-night-under-the-vfr|aeroplane
         .contains("As pilot in command or co-pilot"));
     }
 
-    /// Reg 61.415(2) lets a class 2 serve only a holder of a commercial or air
-    /// transport pilot licence, so a pilot whose only licence is the
-    /// multi-crew pilot licence has no privilege a class 2 satisfies, and
-    /// one who also holds either does (au-casa#159).
+    /// A class 2 serves a privilege only where a licence other than the
+    /// multi-crew pilot licence grants it, in the privilege's category (regs
+    /// 61.405, 61.410, 61.415; au-casa#159): the recreational pilot licence
+    /// grants none of those at night, under the IFR or in a multi-engine
+    /// aeroplane (regs 61.460, 61.975(1)(a), 61.885(1)(a)).
     #[rstest]
-    #[case::only_the_multi_crew_licence("multi-crew-aeroplane", false)]
-    #[case::with_an_instrument_rating("multi-crew-aeroplane instrument-rating", false)]
-    #[case::with_a_commercial_licence("multi-crew-aeroplane commercial-aeroplane", true)]
-    #[case::with_an_air_transport_licence("multi-crew-aeroplane air-transport-aeroplane", true)]
-    fn a_class_2_serves_the_multi_crew_licence_only_with_another_licence(
+    #[case::only_the_multi_crew_licence("multi-crew-aeroplane", "by-day", false)]
+    #[case::only_the_multi_crew_licence_at_night("multi-crew-aeroplane", "at-night", false)]
+    #[case::with_an_instrument_rating("multi-crew-aeroplane instrument-rating", "", false)]
+    #[case::with_a_commercial_licence("multi-crew-aeroplane commercial-aeroplane", "", true)]
+    #[case::with_an_air_transport_licence("multi-crew-aeroplane air-transport-aeroplane", "", true)]
+    #[case::with_a_private_helicopter_licence_by_day(
+        "multi-crew-aeroplane private-helicopter",
+        "by-day",
+        false
+    )]
+    #[case::with_a_recreational_licence_by_day(
+        "multi-crew-aeroplane recreational-aeroplane",
+        "by-day",
+        true
+    )]
+    #[case::with_a_recreational_licence_at_night(
+        "multi-crew-aeroplane recreational-aeroplane",
+        "at-night",
+        false
+    )]
+    #[case::with_a_recreational_licence_in_a_multi_engine_aeroplane(
+        "multi-crew-aeroplane recreational-aeroplane multi-engine-aeroplane-class-rating",
+        "by-day-under-the-vfr|multi-engine",
+        false
+    )]
+    fn a_class_2_serves_a_privilege_only_where_another_licence_grants_it(
         #[case] ids: &str,
+        #[case] id_start: &str,
         #[case] class_2_serves: bool,
     ) {
         let privileges = privileges_for(&held(ids));
-        assert!(!privileges.is_empty());
         let class_2 = (casa(), TermId::new("class-2-medical-certificate"));
         let class_1 = (casa(), TermId::new("class-1-medical-certificate"));
-        for privilege in &privileges {
+        let mut seen = 0;
+        for privilege in privileges
+            .iter()
+            .filter(|privilege| privilege.id.as_str().starts_with(id_start))
+        {
+            seen += 1;
             assert!(privilege.medicals.contains(&class_1), "{ids}");
             assert_eq!(
                 privilege.medicals.contains(&class_2),
                 class_2_serves,
-                "{ids}"
+                "{ids} {}",
+                privilege.id.as_str()
             );
         }
+        assert_ne!(seen, 0, "{ids}");
     }
 
     /// Each operation under the IFR is a part, on what every part rests on
