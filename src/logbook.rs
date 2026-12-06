@@ -54,8 +54,8 @@ use logbook_shared_kernel::{
     AuthoritySpecificInformation, AuthorityTotal, Classification, Condition, CurrencyResult,
     DateRange, Entry, EntryField, Grant, HeldMedical, LicenceProblem, LicenceTitleId,
     LicenceTitleTerm, LicensingAuthority, Logbook, MedicalTerm, MigrationRefused, Privilege,
-    PrivilegeId, Problem, ProblemAt, ProblemKind, Questions, Record, Requirement, RequirementId,
-    Subject, Term, TermId,
+    PrivilegeId, Problem, ProblemAt, ProblemKind, Questions, Record, ReferenceNumberTerm,
+    Requirement, RequirementId, Subject, Term, TermId,
 };
 use time::Date;
 
@@ -301,6 +301,22 @@ impl LicensingAuthority for Casa {
     /// see `logbook::medicals`.
     fn medicals(&self) -> Vec<MedicalTerm> {
         medicals::medicals()
+    }
+
+    /// "ARN", the aviation reference number (reg 61.113(1)(a); regs
+    /// 61.1220(3)(a) and 61.1305(3)(a)). CASA's glossary has it "the number
+    /// given to a pilot or engineer by CASA which appears on their
+    /// licence", and its page on individual ARNs has a person apply for one
+    /// in myCASA, and receive it by email, before holding any licence (a
+    /// student pilot has one, reg 61.113(1)(a)); the help says both (au-casa#152).
+    fn reference_number(&self) -> Option<ReferenceNumberTerm> {
+        Some(ReferenceNumberTerm {
+            label: "ARN".to_string(),
+            help: "Your aviation reference number is printed on your CASA licence. If you \
+                   have no licence yet, or can't find it, apply for one in myCASA on \
+                   CASA's website, and CASA emails it to you."
+                .to_string(),
+        })
     }
 
     /// On any day up to and including the printed expiry date (reg
