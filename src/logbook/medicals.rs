@@ -75,6 +75,10 @@ pub(super) fn any_class() -> Vec<(AuthorityId, TermId)> {
 /// from class 1 to class 2 was found in Part 67, so the privilege and the
 /// date of birth are not read.
 ///
+/// It answers only up to the expiry: no date of issue or examination is
+/// recorded, so a day before the certificate came into force (reg
+/// 67.205(1), (2)) also reads as in force.
+///
 /// False for a medical that is not one of those, another authority's, and
 /// one with no expiry date.
 pub(super) fn medical_in_force(held: &HeldMedical, _privilege: &PrivilegeId, on: Date) -> bool {
