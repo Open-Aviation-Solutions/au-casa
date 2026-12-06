@@ -62,13 +62,26 @@ pub(super) fn medicals() -> Vec<MedicalTerm> {
 /// enough only for a commercial or air transport pilot licence holder in an
 /// activity a private pilot licence would authorise (reg 61.415(2)). The
 /// privileges are not split by operation, so a class 2 reads as enough for
-/// them all, and [`medical_cautions`] says so for those two licences
-/// (au-casa#154).
+/// the privileges a licence other than the multi-crew pilot licence grants,
+/// and [`medical_cautions`] says so for those two licences (au-casa#154). A
+/// privilege only the multi-crew pilot licence grants lists [`class_1_only`].
 pub(super) fn any_class() -> Vec<(AuthorityId, TermId)> {
     [CLASS_1, CLASS_2]
         .into_iter()
         .map(|id| (casa(), TermId::new(id)))
         .collect()
+}
+
+/// What a privilege lists where only the multi-crew pilot licence grants it,
+/// in its category: a class 1 medical certificate alone (reg 61.415(1)), as
+/// a class 2 serves only a holder of a commercial or air transport pilot
+/// licence (reg 61.415(2)) or a private or recreational one (regs 61.405,
+/// 61.410), none of whom is that pilot for the privilege (au-casa#159). The
+/// privileges name the medicals that satisfy them, and `medical_in_force` is
+/// given no licence, so the class 2 is left out here, and a host finds no
+/// medical in force for it.
+pub(super) fn class_1_only() -> Vec<(AuthorityId, TermId)> {
+    vec![(casa(), TermId::new(CLASS_1))]
 }
 
 /// Whether `held`, one of CASA's class 1 or class 2 medical certificates, is

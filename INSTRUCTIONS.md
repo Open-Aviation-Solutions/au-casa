@@ -547,6 +547,24 @@ read. Not handled: a recreational aviation medical practitioner's certificate
 licence alone (au-casa#159), whose need for a class 1 is shown through the
 privileges, not by this caution.
 
+**The exception (au-casa#159):** a privilege that only the multi-crew pilot
+licence grants, in the privilege's category, lists a class 1 alone
+(`class_1_only`): reg 61.415(1) has it need a class 1, and a class 2 serves
+only a holder of a commercial or air transport pilot licence (reg 61.415(2))
+or a private or recreational pilot licence (regs 61.405, 61.410) for what
+that licence grants. The category is the aeroplane's for the VFR privileges
+and the privilege's own for the IFR. The recreational pilot licence grants
+nothing at night, under the IFR or in a multi-engine aeroplane (regs 61.460,
+61.975(1)(a), 61.885(1)(a)), so with it those privileges still list a class 1
+alone. It is the privileges that name the medicals that satisfy them, and
+`medical_in_force` is given a medical and a privilege, not the licences held,
+so the rule is in `privileges_for` (`Held::medicals_in`), not in
+`medical_in_force`. **Known gap:** which rating grants a privilege within a licence is not read,
+so a private or commercial pilot licence held with the multi-crew pilot
+licence but without a night VFR or instrument rating still counts as granting
+the night privilege, which only the multi-crew pilot licence then grants (reg
+61.375(8)(a)(ii)), and it lists a class 2.
+
 A medical's id is its Part 61 name in lower case joined by `-`
 (`class-1-medical-certificate`, `class-2-medical-certificate`), and a host
 keeps it, so changing one is breaking.
