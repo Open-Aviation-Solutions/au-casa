@@ -497,7 +497,7 @@ const GUIDANCE_KEYS: [&str; 3] = [
     "course_deviation_indicator_operation",
 ];
 
-/// A DME or GNSS arrival is an instrument approach operation (Table 61.935,
+/// A DME or GNSS arrival procedure is an instrument approach operation (Table 61.935,
 /// item 20), recorded as an approach, so the guidance operations apply to an
 /// entry that records only one, at no aerodrome.
 #[test]
@@ -507,14 +507,14 @@ fn an_arrival_is_asked_about_as_any_approach_is() {
     assert_eq!(applicable, GUIDANCE_KEYS);
 }
 
-/// CASA declares one approach type of its own, the DME or GNSS arrival, by
+/// CASA declares one approach type of its own, the DME or GNSS arrival procedure, by
 /// an id a host may keep.
 #[test]
-fn casa_declares_the_dme_or_gnss_arrival() {
+fn casa_declares_the_dme_or_gnss_arrival_procedure() {
     let types = Casa::new().approach_types();
     let ids: Vec<_> = types.iter().map(|term| term.id.as_str()).collect();
-    assert_eq!(ids, ["dme-or-gnss-arrival"]);
-    assert_eq!(types[0].name, "DME or GNSS arrival");
+    assert_eq!(ids, ["dme-or-gnss-arrival-procedure"]);
+    assert_eq!(types[0].name, "DME or GNSS arrival procedure");
 }
 
 /// The host drops an answer to a question that no longer applies to the

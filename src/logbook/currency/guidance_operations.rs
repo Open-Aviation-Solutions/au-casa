@@ -21,7 +21,8 @@ const REQUIRED: usize = 1;
 ///
 /// An entry supplies one operation when CASA's information on it answers
 /// yes; none when it answers no, gives no answer, or cannot be read, or
-/// records no approach (a DME or GNSS arrival is recorded as one), for which
+/// records no approach (a DME or GNSS arrival procedure is recorded as
+/// one), for which
 /// the question does not apply, or only approaches of another authority's
 /// type, which CASA does not know: the question is asked of those (the
 /// kernel's `AnyApproach` holds for any type), but the answer is not counted.
@@ -168,7 +169,7 @@ mod tests {
         }
     }
 
-    /// A DME or GNSS arrival is an instrument approach operation, recorded
+    /// A DME or GNSS arrival procedure is an instrument approach operation, recorded
     /// as an approach, so the questions apply to an entry that records only
     /// one, and its answer counts.
     #[test]

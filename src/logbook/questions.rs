@@ -35,7 +35,7 @@ pub(super) static ASSESSMENT: LazyLock<Questions> = LazyLock::new(for_assessment
 /// that the host removes its answer when the entry no longer meets it:
 /// whether the device was approved for a session, whether a flight was a
 /// cross-country flight, the guidance operations for an entry with an
-/// approach, a DME or GNSS arrival among them (reg 61.870(6) and (7)'s
+/// approach, a DME or GNSS arrival procedure among them (reg 61.870(6) and (7)'s
 /// operations are each "an instrument approach operation", reg 61.010), the
 /// route for a pilot in command under supervision, and its follow-up on the
 /// route's answer.
