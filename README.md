@@ -65,12 +65,13 @@ What is covered:
   simulation training device, reg 61.010), what a type counts as, the
   recency and currency requirements of regs 61.395, 61.745, 61.860, 61.870,
   61.875, 61.880, 61.900, 61.965 and 61.970, which of them apply to the titles, ratings and
-  endorsements a pilot holds, the privileges those carry and the requirements
-  each rests on, and the pilot's currency against them, CASA's
+  endorsements a pilot holds, the privileges those carry, the requirements
+  each rests on and the medicals it needs, and the pilot's currency against them, CASA's
   own totals, the titles of licence it issues, each with an id, its ratings
   and endorsements (the class ratings, the design feature endorsements, the
   instrument rating and its instrument endorsements, the private instrument
-  rating and the night VFR rating), and its minimum ages,
+  rating and the night VFR rating), its minimum ages, and the medicals it
+  lists (the class 1 and class 2 medical certificates) with when one is in force,
   and the questions CASA asks about an entry and an assessment, with the
   problems with their answers (such as reg 61.095(3)(b)'s "not receiving
   flight training"). CASA's answers are kept as its information on an entry

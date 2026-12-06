@@ -30,6 +30,7 @@ mod entry_information;
 mod grants;
 mod guards;
 mod licence_titles;
+mod medicals;
 mod privileges;
 mod questions;
 mod ratings_and_endorsements;
@@ -51,9 +52,10 @@ use icao_shared_kernel::MinimumAges;
 use logbook_shared_kernel::{
     AircraftCharacteristic, AircraftDescription, Assessment, AuthorityId,
     AuthoritySpecificInformation, AuthorityTotal, Classification, Condition, CurrencyResult,
-    DateRange, Entry, EntryField, Grant, LicenceProblem, LicenceTitleId, LicenceTitleTerm,
-    LicensingAuthority, Logbook, MigrationRefused, Privilege, Problem, ProblemAt, ProblemKind,
-    Questions, Record, Requirement, RequirementId, Subject, Term, TermId,
+    DateRange, Entry, EntryField, Grant, HeldMedical, LicenceProblem, LicenceTitleId,
+    LicenceTitleTerm, LicensingAuthority, Logbook, MedicalTerm, MigrationRefused, Privilege,
+    PrivilegeId, Problem, ProblemAt, ProblemKind, Questions, Record, Requirement, RequirementId,
+    Subject, Term, TermId,
 };
 use time::Date;
 
@@ -291,6 +293,30 @@ impl LicensingAuthority for Casa {
     /// 61.655(1), 61.700(1) and 61.1540(1)).
     fn minimum_ages(&self) -> MinimumAges {
         licence_titles::minimum_ages()
+    }
+
+    /// The class 1 and class 2 medical certificates (reg 67.205), as Annex
+    /// 1's classes 1 and 2, in Part 61's words (reg 61.415), each with its
+    /// printed expiry date. Not yet every medical CASA issues or accepts:
+    /// see `logbook::medicals`.
+    fn medicals(&self) -> Vec<MedicalTerm> {
+        medicals::medicals()
+    }
+
+    /// On any day up to and including the printed expiry date (reg
+    /// 67.205(2), (3)), whatever the privilege, as no step-down from class 1
+    /// to class 2 was found in Part 67; the date of birth is not read. A
+    /// commercial operation's need for a class 1 (reg 61.415(1)) is not
+    /// shown yet (au-casa#154).
+    fn medical_in_force(
+        &self,
+        held: &HeldMedical,
+        privilege: &PrivilegeId,
+        on: Date,
+        date_of_birth: Date,
+    ) -> bool {
+        let _ = date_of_birth;
+        medicals::medical_in_force(held, privilege, on)
     }
 
     /// Thirty-one: carrying a passenger by day and at night (reg 61.395(1),
