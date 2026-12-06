@@ -155,16 +155,12 @@ pub(crate) fn arrival_of(authority: AuthorityId) -> Approach {
     Approach::new(procedure, None, false)
 }
 
-/// The parts, with CASA's information recording `count` DME or GNSS
-/// arrivals.
-pub(crate) fn arrivals(count: u64, parts: EntryParts) -> EntryParts {
-    informed(
-        EntryInformation {
-            dme_or_gnss_arrivals: Some(count),
-            ..EntryInformation::default()
-        },
-        parts,
-    )
+/// The parts, recording `count` DME or GNSS arrivals as approaches.
+pub(crate) fn arrivals(count: usize, parts: EntryParts) -> EntryParts {
+    EntryParts {
+        approaches: vec![arrival(); count],
+        ..parts
+    }
 }
 
 /// The parts, with this as CASA's information, stamped with its version as

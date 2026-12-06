@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::logbook::assessment_information::AssessmentInformationError;
-use crate::logbook::entry_information::migrate_from_version_1;
+use crate::logbook::entry_information::migrate_to_version_3;
 use crate::logbook::entry_information::EntryMigrationError;
 use crate::logbook::entry_information::InformationError;
 use crate::logbook::{questions, test_support};
@@ -66,11 +66,11 @@ fn a_flight_counts() {
 
 /// Reg 61.010, "approved flight simulation training device".
 #[rstest]
-#[case::approved(Some(json!({"_version": 2, "approved_fstd": true})), true)]
-#[case::not_approved(Some(json!({"_version": 2, "approved_fstd": false})), false)]
-#[case::unanswered(Some(json!({"_version": 2})), false)]
+#[case::approved(Some(json!({"_version": 3, "approved_fstd": true})), true)]
+#[case::not_approved(Some(json!({"_version": 3, "approved_fstd": false})), false)]
+#[case::unanswered(Some(json!({"_version": 3})), false)]
 #[case::no_information(None, false)]
-#[case::unreadable(Some(json!({"_version": 2, "approved_fstd": "yes"})), false)]
+#[case::unreadable(Some(json!({"_version": 3, "approved_fstd": "yes"})), false)]
 #[case::unversioned(Some(json!({"approved_fstd": true})), false)]
 fn a_session_counts_only_in_an_approved_device(
     #[case] information: Option<Value>,
@@ -83,7 +83,7 @@ fn a_session_counts_only_in_an_approved_device(
 /// stored, even to a question that does not apply to the entry.
 #[test]
 fn a_badly_typed_answer_to_a_question_that_does_not_apply_still_makes_the_information_unreadable() {
-    let answers = json!({"_version": 2, "approved_fstd": true, "route": 42});
+    let answers = json!({"_version": 3, "approved_fstd": true, "route": 42});
     let entry = session("CASA", Some(answers.clone()));
     let (_, applicable) = asked_and_applicable(Record::Entry(&entry), answers);
     assert!(!applicable.contains(&"route"));
@@ -92,7 +92,7 @@ fn a_badly_typed_answer_to_a_question_that_does_not_apply_still_makes_the_inform
 
 #[test]
 fn another_authoritys_information_does_not_make_a_session_count() {
-    let entry = session("OTHER", Some(json!({"_version": 2, "approved_fstd": true})));
+    let entry = session("OTHER", Some(json!({"_version": 3, "approved_fstd": true})));
     assert!(!Casa::new().counts(&entry));
 }
 
@@ -436,18 +436,17 @@ fn asked_and_applicable(record: Record, answers: Value) -> (Vec<&'static str>, V
 }
 
 /// Every key of the entry format, in the order asked.
-const ENTRY_KEYS: [&str; 7] = [
+const ENTRY_KEYS: [&str; 6] = [
     "approved_fstd",
     "route",
     "receiving_flight_training",
     "cross_country_flight",
-    "dme_or_gnss_arrivals",
     "azimuth_guidance_operation",
     "course_deviation_indicator_operation",
 ];
 
 #[test]
-fn only_whether_it_was_cross_country_and_the_arrivals_apply_to_a_flight() {
+fn only_whether_it_was_cross_country_applies_to_a_flight() {
     let entry = Entry::new(flight_parts()).unwrap();
     let questions = Casa::new().questions_for(Record::Entry(&entry));
     assert_eq!(questions.version(), EntryInformation::VERSION);
@@ -457,27 +456,24 @@ fn only_whether_it_was_cross_country_and_the_arrivals_apply_to_a_flight() {
 }
 
 /// The questions that apply to every flight.
-const FLIGHT_KEYS: [&str; 2] = ["cross_country_flight", "dme_or_gnss_arrivals"];
+const FLIGHT_KEYS: [&str; 1] = ["cross_country_flight"];
 
 #[test]
 fn whether_its_device_was_approved_applies_to_a_session() {
     let entry = session("CASA", None);
     let (asked, applicable) = asked_and_applicable(Record::Entry(&entry), json!({}));
     assert_eq!(asked, ENTRY_KEYS);
-    assert_eq!(applicable, ["approved_fstd", "dme_or_gnss_arrivals"]);
+    assert_eq!(applicable, ["approved_fstd"]);
 }
 
-/// Reg 61.870(6) and (7), and reg 61.870's instrument approach operations
-/// "conducted", whatever the flight rules.
+/// Reg 61.870(6) and (7), whatever the flight rules.
 #[rstest]
 #[case::vfr(Some(FlightRules::Vfr))]
 #[case::unknown(None)]
 #[case::ifr(Some(FlightRules::Ifr))]
 #[case::initially_ifr(Some(FlightRules::InitiallyIfr))]
 #[case::initially_vfr(Some(FlightRules::InitiallyVfr))]
-fn approaches_are_asked_about_and_arrivals_whatever_the_flight_rules(
-    #[case] flight_rules: Option<FlightRules>,
-) {
+fn approaches_are_asked_about_whatever_the_flight_rules(#[case] flight_rules: Option<FlightRules>) {
     let entry = Entry::new(EntryParts {
         flight_rules,
         approaches: vec![Approach::new(
@@ -492,28 +488,23 @@ fn approaches_are_asked_about_and_arrivals_whatever_the_flight_rules(
     assert_eq!(applicable, GUIDANCE_KEYS);
 }
 
-/// The questions that apply to a flight with an approach or an arrival:
-/// whether it was cross-country, the arrivals, and the guidance operations
-/// of reg 61.870(6) and (7) after them.
-const GUIDANCE_KEYS: [&str; 4] = [
+/// The questions that apply to a flight with an approach: whether it was
+/// cross-country, and the guidance operations of reg 61.870(6) and (7) after
+/// it.
+const GUIDANCE_KEYS: [&str; 3] = [
     "cross_country_flight",
-    "dme_or_gnss_arrivals",
     "azimuth_guidance_operation",
     "course_deviation_indicator_operation",
 ];
 
-/// A DME or GNSS arrival is an instrument approach operation (Table 61.935,
-/// item 20), so the guidance operations apply to an entry that records one
-/// and no approach.
-#[rstest]
-#[case::one(json!({"dme_or_gnss_arrivals": 1}), &GUIDANCE_KEYS)]
-#[case::two(json!({"dme_or_gnss_arrivals": 2}), &GUIDANCE_KEYS)]
-#[case::none(json!({"dme_or_gnss_arrivals": 0}), &FLIGHT_KEYS)]
-#[case::unanswered(json!({}), &FLIGHT_KEYS)]
-fn arrivals_are_asked_about_as_approaches_are(#[case] answers: Value, #[case] expected: &[&str]) {
-    let entry = Entry::new(flight_parts()).unwrap();
-    let (_, applicable) = asked_and_applicable(Record::Entry(&entry), answers);
-    assert_eq!(applicable, expected);
+/// A DME or GNSS arrival procedure is an instrument approach operation (Table 61.935,
+/// item 20), recorded as an approach, so the guidance operations apply to an
+/// entry that records only one, at no aerodrome.
+#[test]
+fn an_arrival_is_asked_about_as_any_approach_is() {
+    let entry = Entry::new(test_support::arrivals(1, flight_parts())).unwrap();
+    let (_, applicable) = asked_and_applicable(Record::Entry(&entry), json!({}));
+    assert_eq!(applicable, GUIDANCE_KEYS);
 }
 
 /// CASA declares one approach type of its own, the DME or GNSS arrival procedure, by
@@ -531,11 +522,10 @@ fn casa_declares_the_dme_or_gnss_arrival_procedure() {
 #[test]
 fn the_host_drops_only_the_answers_that_no_longer_apply() {
     let answers = json!({
-        "_version": 2,
+        "_version": 3,
         "approved_fstd": true,
         "azimuth_guidance_operation": true,
         "course_deviation_indicator_operation": true,
-        "dme_or_gnss_arrivals": 2,
     });
     let kept = |entry: &Entry, answers: &Value| {
         let mut information = AuthoritySpecificInformation::new(answers.clone());
@@ -545,21 +535,7 @@ fn the_host_drops_only_the_answers_that_no_longer_apply() {
         information.value().clone()
     };
     let flight = Entry::new(flight_parts()).unwrap();
-    assert_eq!(
-        kept(&flight, &answers),
-        json!({
-            "_version": 2,
-            "azimuth_guidance_operation": true,
-            "course_deviation_indicator_operation": true,
-            "dme_or_gnss_arrivals": 2,
-        })
-    );
-    let mut no_arrivals = answers.clone();
-    no_arrivals
-        .as_object_mut()
-        .unwrap()
-        .remove("dme_or_gnss_arrivals");
-    assert_eq!(kept(&flight, &no_arrivals), json!({"_version": 2}));
+    assert_eq!(kept(&flight, &answers), json!({"_version": 3}));
     let session_with_an_approach = Entry::new(EntryParts {
         approaches: vec![Approach::new(
             ApproachType::Vor,
@@ -575,14 +551,11 @@ fn the_host_drops_only_the_answers_that_no_longer_apply() {
 
 /// Reg 61.095(1)(c), (2) and (3).
 #[rstest]
-#[case::unanswered(json!({}), &["route", "cross_country_flight", "dme_or_gnss_arrivals"])]
-#[case::operator(
-    json!({"route": "operator"}),
-    &["route", "cross_country_flight", "dme_or_gnss_arrivals"]
-)]
+#[case::unanswered(json!({}), &["route", "cross_country_flight"])]
+#[case::operator(json!({"route": "operator"}), &["route", "cross_country_flight"])]
 #[case::instructor(
     json!({"route": "instructor"}),
-    &["route", "receiving_flight_training", "cross_country_flight", "dme_or_gnss_arrivals"]
+    &["route", "receiving_flight_training", "cross_country_flight"]
 )]
 fn a_pilot_in_command_under_supervision_is_asked_the_route(
     #[case] answers: Value,
@@ -614,7 +587,6 @@ fn an_answer(question: &Question) -> Value {
     match &question.answer {
         Answer::Choice(choices) => choices[0].value.into(),
         Answer::YesNo => false.into(),
-        Answer::Count => 2.into(),
         Answer::Choices { groups, each, .. } => json!([{
             "kind": groups[0].kind.value,
             "value": groups[0].choices[0].value,
@@ -673,25 +645,6 @@ fn every_question_is_a_key_of_its_format() {
         questions.retain_applicable_answers_for(record, &mut information);
         assert!(casa.problems_for(record, &information).is_empty());
     }
-}
-
-/// Pins the arrivals question's wording: an operation recorded as an approach
-/// and as an arrival would count twice towards reg 61.870(2), and a count
-/// cannot be de-duplicated, so the question excludes the entry's approaches.
-#[test]
-fn the_dme_or_gnss_arrivals_question_excludes_the_entrys_approaches() {
-    let entry = session("CASA", None);
-    let questions = Casa::new().questions_for(Record::Entry(&entry));
-    let arrivals = questions
-        .iter()
-        .find(|question| question.key == "dme_or_gnss_arrivals")
-        .expect("a question for the arrivals");
-    assert_eq!(
-        arrivals.label,
-        "How many instrument approach operations using distance measuring equipment or a \
-         global navigation satellite system (DME or GNSS arrival procedure), not also \
-         recorded in this entry's approaches, were conducted?"
-    );
 }
 
 #[test]
@@ -1085,7 +1038,7 @@ fn information_with_no_version_is_information_not_saved_yet() {
     );
     let refused = casa.problems_for(
         Record::Entry(&without_it),
-        &AuthoritySpecificInformation::new(json!({"_version": 3, "approved_fstd": true})),
+        &AuthoritySpecificInformation::new(json!({"_version": 4, "approved_fstd": true})),
     );
     assert_eq!(refused.len(), 1);
     assert_eq!(refused[0].at, ProblemAt::Information);
@@ -1165,7 +1118,7 @@ fn stored_information_must_carry_its_version() {
         Some(true)
     );
     assert_eq!(
-        stored(json!({"_version": 2, "approved_fstd": true}))
+        stored(json!({"_version": 3, "approved_fstd": true}))
             .unwrap()
             .approved_fstd,
         Some(true)
@@ -1183,8 +1136,8 @@ fn information_that_cannot_be_read_is_refused_before_it_is_saved() {
         )
     };
     assert!(problems(json!({"route": "operator"})).is_empty());
-    assert!(problems(json!({"_version": 2, "route": "operator"})).is_empty());
-    let refused = problems(json!({"_version": 3}));
+    assert!(problems(json!({"_version": 3, "route": "operator"})).is_empty());
+    let refused = problems(json!({"_version": 2}));
     assert_eq!(refused.len(), 1);
     assert_eq!(refused[0].at, ProblemAt::Information);
     assert_eq!(refused[0].kind, ProblemKind::Refusal);
@@ -1198,7 +1151,6 @@ fn every_answer_has_its_spelling() {
         receiving_flight_training: Some(false),
         azimuth_guidance_operation: Some(true),
         course_deviation_indicator_operation: Some(false),
-        dme_or_gnss_arrivals: Some(2),
         cross_country_flight: Some(true),
     };
     let stored = json!({
@@ -1207,7 +1159,6 @@ fn every_answer_has_its_spelling() {
         "receiving_flight_training": false,
         "azimuth_guidance_operation": true,
         "course_deviation_indicator_operation": false,
-        "dme_or_gnss_arrivals": 2,
         "cross_country_flight": true,
     });
     assert_eq!(information.to_information().into_value(), stored);
@@ -1247,69 +1198,99 @@ fn a_null_answer_on_an_entry_is_no_answer() {
 }
 
 #[test]
-fn a_count_is_any_whole_number_the_kernel_accepts() {
-    let information = read(json!({"dme_or_gnss_arrivals": u64::MAX})).unwrap();
-    assert_eq!(information.dme_or_gnss_arrivals, Some(u64::MAX));
-}
-
-#[test]
 fn the_version_is_read_when_it_is_this_formats() {
-    assert_eq!(EntryInformation::VERSION, 2);
-    let information = read(json!({"_version": 2, "approved_fstd": true})).unwrap();
+    assert_eq!(EntryInformation::VERSION, 3);
+    let information = read(json!({"_version": 3, "approved_fstd": true})).unwrap();
     assert_eq!(information.approved_fstd, Some(true));
 }
 
 #[rstest]
 #[case::not_an_object(json!([]), InformationError::NotAnObject)]
-#[case::another_version(json!({"_version": 3}), InformationError::UnsupportedVersion)]
-#[case::version_as_text(json!({"_version": "2"}), InformationError::UnsupportedVersion)]
+#[case::another_version(json!({"_version": 2}), InformationError::UnsupportedVersion)]
+#[case::version_as_text(json!({"_version": "3"}), InformationError::UnsupportedVersion)]
 #[case::unknown_key(json!({"notes": "x"}), InformationError::UnknownKey("notes".into()))]
 #[case::yes_no_as_text(json!({"approved_fstd": "yes"}), InformationError::InvalidAnswer("approved_fstd"))]
 #[case::unknown_route(json!({"route": "pilot"}), InformationError::InvalidAnswer("route"))]
-#[case::count_as_decimal(json!({"dme_or_gnss_arrivals": 2.0}), InformationError::InvalidAnswer("dme_or_gnss_arrivals"))]
-#[case::negative_count(json!({"dme_or_gnss_arrivals": -1}), InformationError::InvalidAnswer("dme_or_gnss_arrivals"))]
+#[case::the_arrivals_count(json!({"dme_or_gnss_arrivals": 0}), InformationError::UnknownKey("dme_or_gnss_arrivals".into()))]
 fn what_is_not_this_format_is_refused(#[case] stored: Value, #[case] error: InformationError) {
     assert_eq!(read(stored), Err(error));
 }
 
-/// Migrated from version 1, as its value.
+/// Migrated to version 3, as its value.
 fn migrated(value: Value) -> Result<Value, EntryMigrationError> {
-    migrate_from_version_1(&AuthoritySpecificInformation::new(value))
+    migrate_to_version_3(&AuthoritySpecificInformation::new(value))
         .map(AuthoritySpecificInformation::into_value)
 }
 
-#[test]
-fn version_1_is_restamped_with_every_answer_kept() {
-    let answers = json!({
+/// Versions 1 and 2 are restamped as version 3, every answer kept but the
+/// arrivals count, which is removed when it counts none.
+#[rstest]
+#[case::version_1(json!({"_version": 1}))]
+#[case::version_2(json!({"_version": 2, "cross_country_flight": true}))]
+fn an_older_version_is_restamped_with_every_answer_kept(#[case] older: Value) {
+    let mut answers = json!({
         "approved_fstd": true,
         "route": "instructor",
         "receiving_flight_training": false,
         "azimuth_guidance_operation": true,
         "course_deviation_indicator_operation": null,
-        "dme_or_gnss_arrivals": 2,
     });
-    let mut version_1 = answers.clone();
-    version_1["_version"] = 1.into();
-    let mut version_2 = answers;
-    version_2["_version"] = 2.into();
-    assert_eq!(migrated(version_1), Ok(version_2.clone()));
-    assert!(EntryInformation::read(&AuthoritySpecificInformation::new(version_2)).is_ok());
-    assert_eq!(migrated(json!({"_version": 1})), Ok(json!({"_version": 2})));
+    for (key, value) in older.as_object().unwrap() {
+        answers[key] = value.clone();
+    }
+    let mut version_3 = answers.clone();
+    version_3["_version"] = 3.into();
+    for count in [None, Some(Value::Null), Some(0.into())] {
+        let mut stored = answers.clone();
+        if let Some(count) = count {
+            stored["dme_or_gnss_arrivals"] = count;
+        }
+        assert_eq!(migrated(stored), Ok(version_3.clone()));
+    }
+    assert!(EntryInformation::read(&AuthoritySpecificInformation::new(version_3)).is_ok());
+}
+
+/// A count of arrivals is not dropped: version 3 records each as an
+/// approach, which only the pilot can add (the owner, on au-casa#153).
+#[rstest]
+#[case::version_1(1)]
+#[case::version_2(2)]
+fn a_count_of_arrivals_is_refused(#[case] version: u32) {
+    let stored = json!({"_version": version, "dme_or_gnss_arrivals": 2});
+    assert_eq!(
+        migrated(stored.clone()),
+        Err(EntryMigrationError::ArrivalsCounted(2))
+    );
+    let entry = Entry::new(flight_parts()).unwrap();
+    let refused = Casa::new()
+        .migrate_information(
+            Record::Entry(&entry),
+            &AuthoritySpecificInformation::new(stored),
+        )
+        .unwrap_err();
+    let MigrationRefused::NeedsAnswer(text) = refused else {
+        panic!("{refused:?} is not a refusal as needing an answer");
+    };
+    assert!(text.contains("\"dme_or_gnss_arrivals\""), "{text}");
 }
 
 #[test]
-fn version_2_is_given_back_as_it_is() {
-    let version_2 = json!({"_version": 2, "approved_fstd": true, "cross_country_flight": true});
-    assert_eq!(migrated(version_2.clone()), Ok(version_2));
+fn version_3_is_given_back_as_it_is() {
+    let version_3 = json!({"_version": 3, "approved_fstd": true, "cross_country_flight": true});
+    assert_eq!(migrated(version_3.clone()), Ok(version_3));
 }
 
 #[rstest]
 #[case::not_an_object(json!([]), EntryMigrationError::NotAnObject)]
 #[case::no_version(json!({"approved_fstd": true}), EntryMigrationError::UnsupportedVersion)]
-#[case::another_version(json!({"_version": 3}), EntryMigrationError::UnsupportedVersion)]
+#[case::another_version(json!({"_version": 4}), EntryMigrationError::UnsupportedVersion)]
 #[case::a_key_version_1_has_not(
     json!({"_version": 1, "cross_country_flight": true}),
     EntryMigrationError::UnknownKey("cross_country_flight".into())
+)]
+#[case::a_key_version_3_has_not(
+    json!({"_version": 3, "dme_or_gnss_arrivals": 0}),
+    EntryMigrationError::UnknownKey("dme_or_gnss_arrivals".into())
 )]
 #[case::version_1_badly_typed(
     json!({"_version": 1, "approved_fstd": "yes"}),
@@ -1319,10 +1300,11 @@ fn version_2_is_given_back_as_it_is() {
     json!({"_version": 2, "cross_country_flight": "yes"}),
     EntryMigrationError::InvalidAnswer("cross_country_flight")
 )]
-fn what_reads_as_neither_version_is_refused(
-    #[case] stored: Value,
-    #[case] error: EntryMigrationError,
-) {
+#[case::a_count_not_a_whole_number(
+    json!({"_version": 2, "dme_or_gnss_arrivals": 2.0}),
+    EntryMigrationError::InvalidAnswer("dme_or_gnss_arrivals")
+)]
+fn what_reads_as_no_version_is_refused(#[case] stored: Value, #[case] error: EntryMigrationError) {
     assert_eq!(migrated(stored), Err(error));
 }
 
@@ -1752,24 +1734,26 @@ fn migrated_as(record: Record, value: Value) -> Result<Option<Value>, MigrationR
         .map(|migrated| migrated.map(AuthoritySpecificInformation::into_value))
 }
 
-#[test]
-fn an_entry_at_version_1_is_migrated_once() {
+#[rstest]
+#[case::version_1(1)]
+#[case::version_2(2)]
+fn an_entry_at_version_1_or_2_is_migrated_once(#[case] version: u32) {
     let entry = session("CASA", None);
     let record = Record::Entry(&entry);
-    let version_1 = json!({"_version": 1, "approved_fstd": true, "dme_or_gnss_arrivals": 2});
-    let version_2 = json!({"_version": 2, "approved_fstd": true, "dme_or_gnss_arrivals": 2});
-    let migrated = migrated_as(record, version_1).unwrap();
-    assert_eq!(migrated, Some(version_2.clone()));
-    assert_eq!(migrated_as(record, version_2), Ok(None));
+    let older = json!({"_version": version, "approved_fstd": true, "dme_or_gnss_arrivals": 0});
+    let version_3 = json!({"_version": 3, "approved_fstd": true});
+    let migrated = migrated_as(record, older).unwrap();
+    assert_eq!(migrated, Some(version_3.clone()));
+    assert_eq!(migrated_as(record, version_3), Ok(None));
 }
 
 #[test]
-fn an_entry_at_version_2_is_current_without_its_answers_read() {
+fn an_entry_at_version_3_is_current_without_its_answers_read() {
     let entry = session("CASA", None);
     assert_eq!(
         migrated_as(
             Record::Entry(&entry),
-            json!({"_version": 2, "approved_fstd": "yes"})
+            json!({"_version": 3, "approved_fstd": "yes"})
         ),
         Ok(None)
     );

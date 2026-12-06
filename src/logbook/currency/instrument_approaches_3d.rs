@@ -52,9 +52,7 @@ mod tests {
     use time::Duration;
 
     use super::*;
-    use crate::logbook::test_support::{
-        aeroplane, approach, arrival, arrivals, circled, entry, simulated,
-    };
+    use crate::logbook::test_support::{aeroplane, approach, arrivals, circled, entry, simulated};
 
     const REFERENCE: Date = date!(2024 - 09 - 01);
     const ON: Date = date!(2024 - 08 - 20);
@@ -122,11 +120,6 @@ mod tests {
     #[test]
     fn a_dme_or_gnss_arrival_is_not_a_3d_operation() {
         assert!(!result(&[entry(arrivals(1, aeroplane("a", ON)))]).is_current());
-        let recorded = EntryParts {
-            approaches: vec![arrival()],
-            ..aeroplane("a", ON)
-        };
-        assert!(!result(&[entry(recorded)]).is_current());
     }
 
     /// "Or an approved flight simulation training device": whether the

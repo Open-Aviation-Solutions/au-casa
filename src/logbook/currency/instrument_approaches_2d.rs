@@ -7,7 +7,7 @@
 use logbook_shared_kernel::{CurrencyCheck, CurrencyResult, Entry, EntryAccumulator, EventWindow};
 use time::Date;
 
-use super::instrument_approaches::{dme_or_gnss_arrivals, is_3d, operations, WINDOW_DAYS};
+use super::instrument_approaches::{is_3d, operations, WINDOW_DAYS};
 
 const REQUIRED: usize = 1;
 
@@ -16,8 +16,7 @@ const REQUIRED: usize = 1;
 /// for the purpose".
 ///
 /// Each entry supplies its instrument approach operations that were not 3D
-/// operations, an arrival recorded as an approach among them, and the DME
-/// or GNSS arrivals its information counts.
+/// operations, its DME or GNSS arrivals among them.
 pub(crate) struct InstrumentApproaches2D {
     window: EventWindow,
 }
@@ -32,11 +31,8 @@ impl InstrumentApproaches2D {
 
 impl EntryAccumulator for InstrumentApproaches2D {
     fn accept_entry(&mut self, entry: &Entry) {
-        let operations = operations(entry)
-            .filter(|approach| !is_3d(approach))
-            .count()
-            .saturating_add(dme_or_gnss_arrivals(entry));
-        self.window.record(entry, operations);
+        let operations = operations(entry).filter(|approach| !is_3d(approach));
+        self.window.record(entry, operations.count());
     }
 }
 
@@ -53,9 +49,7 @@ mod tests {
     use time::Duration;
 
     use super::*;
-    use crate::logbook::test_support::{
-        aeroplane, approach, arrival, arrivals, circled, entry, simulated,
-    };
+    use crate::logbook::test_support::{aeroplane, approach, arrivals, circled, entry, simulated};
 
     const REFERENCE: Date = date!(2024 - 09 - 01);
     const ON: Date = date!(2024 - 08 - 20);
@@ -123,11 +117,6 @@ mod tests {
     #[test]
     fn a_dme_or_gnss_arrival_is_a_2d_operation() {
         assert!(result(&[entry(arrivals(1, aeroplane("a", ON)))]).is_current());
-        let recorded = EntryParts {
-            approaches: vec![arrival()],
-            ..aeroplane("a", ON)
-        };
-        assert!(result(&[entry(recorded)]).is_current());
     }
 
     /// "Or an approved flight simulation training device": whether the
