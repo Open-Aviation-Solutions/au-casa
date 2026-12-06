@@ -30,6 +30,7 @@ use super::currency::{
     ProficiencyCheckFor, TakeOffsOrLandings, CATEGORIES,
 };
 use super::licence_titles::{holds_pilot_licence_in, pilot_licences_in};
+use super::medicals::any_class;
 use super::ratings_and_endorsements::class_rating_id;
 use super::{category_id, class_id, class_name, term};
 use crate::aircraft::{AircraftCategory, AircraftClassRating};
@@ -345,6 +346,11 @@ impl Held {
 /// no requirement (reg 61.380(2)), nor for the private instrument rating,
 /// which is not checked (#113), nor for categories other than the aeroplane
 /// under the VFR, for which no requirement is checked.
+///
+/// Each lists a class 1 or a class 2 medical certificate, any one of them
+/// (regs 61.405(1)(a), 61.410(1)(a)): a commercial operation's need for a
+/// class 1 (reg 61.415(1)) is not shown, as the privileges are not split by
+/// operation yet (au-casa#154).
 pub(super) fn privileges_for(held: &BTreeSet<TermId>) -> Vec<Privilege> {
     let held = Held(with_implied(held));
     let vfr = held.vfr_aircraft();
@@ -353,6 +359,7 @@ pub(super) fn privileges_for(held: &BTreeSet<TermId>) -> Vec<Privilege> {
         .chain(vfr.iter().map(|aircraft| held.at_night(*aircraft)))
         .chain(CATEGORIES.map(|category| held.under_the_ifr(category)))
         .flatten()
+        .map(|privilege| privilege.with_medicals(any_class()))
         .collect()
 }
 
@@ -453,7 +460,8 @@ mod tests {
     /// the tests hold and for everything CASA lists with an aeroplane
     /// licence: the requirements the parts rest on are those that apply,
     /// every privilege and part rests on something, each privilege's id is
-    /// given once, and nothing held gives nothing.
+    /// given once, and nothing held gives nothing; and every privilege lists
+    /// a class 1 or a class 2 medical certificate (au-casa#155).
     #[test]
     fn the_kernels_guarantees_hold_for_what_the_tests_hold() {
         let everything: Vec<String> = ratings_and_endorsements()
@@ -486,6 +494,12 @@ mod tests {
             assert!(parts().all(|part| !part.rests_on.is_empty()), "{ids}");
             let given: BTreeSet<&PrivilegeId> = privileges.iter().map(|p| &p.id).collect();
             assert_eq!(given.len(), privileges.len(), "{ids}");
+            assert!(
+                privileges
+                    .iter()
+                    .all(|privilege| privilege.medicals == any_class()),
+                "{ids}"
+            );
         }
         assert!(privileges_for(&BTreeSet::new()).is_empty());
     }

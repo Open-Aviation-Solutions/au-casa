@@ -130,7 +130,9 @@ answers one such question:
   member, which apply together) and its kind (`requirements`; see "Currency
   checks"), which of them apply to what a pilot holds (`requirements_for`), the
   privileges of what is held, each part with the requirements it rests on
-  (`privileges_for`, in `logbook::privileges`; see "Privileges"), what a
+  (`privileges_for`, in `logbook::privileges`; see "Privileges"), the
+  medicals it lists and when one is in force (`medicals` and
+  `medical_in_force`, in `logbook::medicals`; see "Medicals"), what a
   passed flight test granted (`grants_from`, in `logbook::grants`,
   au-casa#115: each passed purpose's title, rating or endorsement, by the
   ids `licence_titles` and `ratings_and_endorsements` list it under; a
@@ -486,6 +488,41 @@ with a new requirement. A privilege's id
 (`at-night-under-the-vfr|multi-engine-aeroplane`) may be kept by a host, so
 changing one is breaking. A privilege's id is fixed and is not derived from
 its name, so the name can be reworded without changing it.
+
+## Medicals
+
+`medicals` (au-casa#155, logbook-shared-kernel#67) lists, as the owner
+decided on the issue, only the class 1 and class 2 medical certificates (Part
+67, reg 67.205), as Annex 1's classes 1 and 2, each named as Part 61 names it
+("class 1 medical certificate", reg 61.415(1)(a); "class 2 medical
+certificate", reg 61.415(2)) and asking for its printed expiry date alone. Not
+listed yet: the Basic Class 2 (CASA EX11/25, repealed at the end of 31 January
+2028), the Class 5 (CASA EX01/24, repealed at the end of 8 February 2027), the
+recreational aviation medical practitioner's certificate (reg 61.405), the
+medical exemption (reg 61.040) and the overseas medical certificate (reg
+61.300); the class 3 is for air traffic controllers. A pilot who holds only
+one of those sees no privilege allowed, the cautious error.
+
+`medical_in_force` holds a class 1 or class 2 medical certificate in force on
+any day up to and including its printed expiry date: it "remains in force for
+the period set out in the certificate" (reg 67.205(2), (3)), and a current
+one is one in force (reg 61.010, "current"). An extension (regs 67.215,
+67.220) is recorded as the new expiry date. No step-down from class 1 to class
+2 was found in Part 67, so neither the privilege nor the date of birth is
+read. Part 67 is not in pilot-logbook's `docs/part61/`: its readings are
+from that repository's `docs/medical-certificates-by-authority.md`.
+
+Every privilege lists a class 1 or a class 2, any one of them (regs
+61.405(1)(a), 61.410(1)(a)). **A known gap, accepted by the owner:** a holder
+of a commercial, multi-crew or air transport pilot licence needs a class 1
+(reg 61.415(1)), and a class 2 is enough only for a commercial or air
+transport pilot licence holder in an activity a private pilot licence would
+authorise (reg 61.415(2)). The privileges are not split by operation, so a
+class 2 reads as enough for every privilege; au-casa#154 closes this.
+
+A medical's id is its Part 61 name in lower case joined by `-`
+(`class-1-medical-certificate`, `class-2-medical-certificate`), and a host
+keeps it, so changing one is breaking.
 
 ## Term ids
 
