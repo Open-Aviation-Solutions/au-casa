@@ -195,9 +195,10 @@ answers one such question:
   of the kernel's; regs 61.870(2) and (3) count it as an instrument
   approach operation and reg 61.870(4) as a 2D one, as they count the
   arrivals, with or without an aerodrome, matched on both the approach's
-  `authority` and its `id`; an approach of another authority's type is
-  counted by none of reg 61.870's checks, as CASA does not know what it
-  is; and the problems with the
+  `authority` and its `id`; reg 61.875(2)(b) counts it as "an instrument
+  approach" too, and regs 61.860(2) and 61.900(2) read whether it was
+  circled; an approach of another authority's type is read by none of
+  these checks, as CASA does not know what it is; and the problems with the
   answers (`problems_for`): information it cannot read, so that the host
   does not stamp and save it, reg 61.095(3)(b)'s "the person is not
   receiving flight training", where that question applies, and an
