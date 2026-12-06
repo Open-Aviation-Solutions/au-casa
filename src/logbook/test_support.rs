@@ -131,12 +131,12 @@ pub(crate) fn simulated(id: &str, on: Date, designator: &str) -> EntryParts {
 
 /// An approach of this procedure, flown straight in (not circled).
 pub(crate) fn approach(procedure: ApproachType) -> Approach {
-    Approach::new(procedure, LocationIndicator::parse("YBAF").unwrap(), false)
+    Approach::new(procedure, LocationIndicator::parse("YBAF").ok(), false)
 }
 
 /// An approach of this procedure that ended in a circling manoeuvre.
 pub(crate) fn circled(procedure: ApproachType) -> Approach {
-    Approach::new(procedure, LocationIndicator::parse("YBAF").unwrap(), true)
+    Approach::new(procedure, LocationIndicator::parse("YBAF").ok(), true)
 }
 
 /// The parts, with CASA's information recording `count` DME or GNSS

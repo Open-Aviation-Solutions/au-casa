@@ -482,7 +482,7 @@ fn approaches_are_asked_about_and_arrivals_whatever_the_flight_rules(
         flight_rules,
         approaches: vec![Approach::new(
             ApproachType::Vor,
-            LocationIndicator::parse("YBAF").unwrap(),
+            LocationIndicator::parse("YBAF").ok(),
             false,
         )],
         ..flight_parts()
@@ -553,7 +553,7 @@ fn the_host_drops_only_the_answers_that_no_longer_apply() {
     let session_with_an_approach = Entry::new(EntryParts {
         approaches: vec![Approach::new(
             ApproachType::Vor,
-            LocationIndicator::parse("YBAF").unwrap(),
+            LocationIndicator::parse("YBAF").ok(),
             false,
         )],
         subject: session("CASA", None).subject().clone(),
@@ -622,7 +622,7 @@ fn every_question_is_a_key_of_its_format() {
         flight_rules: Some(FlightRules::Ifr),
         approaches: vec![Approach::new(
             ApproachType::Ils,
-            LocationIndicator::parse("YBAF").unwrap(),
+            LocationIndicator::parse("YBAF").ok(),
             false,
         )],
         ..flight_parts()

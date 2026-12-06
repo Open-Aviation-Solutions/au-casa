@@ -7,7 +7,8 @@
 //! approaches, which regs 61.870(4) and (5) share.
 
 use logbook_shared_kernel::{
-    Approach, CurrencyCheck, CurrencyResult, Entry, EntryAccumulator, EventWindow,
+    Approach, ApproachProcedure, CurrencyCheck, CurrencyResult, Entry, EntryAccumulator,
+    EventWindow,
 };
 use time::Date;
 
@@ -22,11 +23,15 @@ pub(super) const WINDOW_DAYS: u32 = 90;
 /// instrument approach operation using lateral and vertical navigation
 /// guidance", CASR Dictionary) rather than a "2D instrument approach
 /// operation" ("using lateral navigation guidance only"): the kernel's
-/// `is_3d` of its procedure, as Annex 6 classes it. Whether it was circled
-/// does not change it: a circling approach is "an extension of an
+/// `is_3d` of its procedure, as Annex 6 classes it, for one of ICAO's; an
+/// authority's type has no such class, so it is not one. Whether it was
+/// circled does not change it: a circling approach is "an extension of an
 /// instrument approach operation" (CASR Dictionary).
 pub(super) fn is_3d(approach: &Approach) -> bool {
-    approach.procedure().is_3d()
+    match approach.procedure() {
+        ApproachProcedure::Icao(procedure) => procedure.is_3d(),
+        ApproachProcedure::Authority { .. } => false,
+    }
 }
 
 /// The DME or GNSS arrivals an entry records in CASA's information, each an
