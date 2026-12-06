@@ -375,9 +375,9 @@ impl Held {
 /// under the VFR, for which no requirement is checked.
 ///
 /// Each lists a class 1 or a class 2 medical certificate, any one of them
-/// (regs 61.405(1)(a), 61.410(1)(a)): a commercial operation's need for a
-/// class 1 (reg 61.415(1)) is not shown, as the privileges are not split by
-/// operation yet (au-casa#154). Where only the multi-crew pilot licence
+/// (regs 61.405(1)(a), 61.410(1)(a)). The privileges are not split by
+/// operation, so a commercial operation's need for a class 1 (reg 61.415(1))
+/// is not shown here: `medical_cautions` gives it (au-casa#154). Where only the multi-crew pilot licence
 /// grants a privilege, in its category, it lists a class 1 alone (reg
 /// 61.415(1), (2); au-casa#159): see `Held::medicals_in`.
 pub(super) fn privileges_for(held: &BTreeSet<TermId>) -> Vec<Privilege> {

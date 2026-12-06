@@ -24,6 +24,7 @@
 //! use au_casa::logbook::AssessmentInformation;
 //! ```
 
+mod approach_types;
 mod assessment_information;
 mod currency;
 mod entry_information;
@@ -44,6 +45,7 @@ mod totals;
 pub(crate) use assessment_information::{
     AssessedPurpose, AssessmentInformation, CheckOutcome, CheckPurpose, CheckType, PurposeKind,
 };
+use entry_information::EntryMigrationError;
 pub(crate) use entry_information::{EntryInformation, SupervisionRoute};
 
 use std::collections::BTreeSet;
@@ -53,9 +55,9 @@ use logbook_shared_kernel::{
     AircraftCharacteristic, AircraftDescription, Assessment, AuthorityId,
     AuthoritySpecificInformation, AuthorityTotal, Classification, Condition, CurrencyResult,
     DateRange, Entry, EntryField, Grant, HeldMedical, LicenceProblem, LicenceTitleId,
-    LicenceTitleTerm, LicensingAuthority, Logbook, MedicalTerm, MigrationRefused, Privilege,
-    PrivilegeId, Problem, ProblemAt, ProblemKind, Questions, Record, ReferenceNumberTerm,
-    Requirement, RequirementId, Subject, Term, TermId,
+    LicenceTitleTerm, LicensingAuthority, Logbook, MedicalCaution, MedicalTerm, MigrationRefused,
+    Privilege, PrivilegeId, Problem, ProblemAt, ProblemKind, Questions, Record,
+    ReferenceNumberTerm, Requirement, RequirementId, Subject, Term, TermId,
 };
 use time::Date;
 
@@ -247,6 +249,22 @@ impl LicensingAuthority for Casa {
         ratings_and_endorsements::licence_problems(titles, ratings_and_endorsements)
     }
 
+    /// One caution when the holder of a commercial or air transport pilot
+    /// licence has a class 2 medical certificate in force on `on` and no
+    /// class 1 (regs 61.415(1), (2)), naming the air transport pilot licence
+    /// when both are held. The date of birth is not read. See
+    /// `logbook::medicals`.
+    fn medical_cautions(
+        &self,
+        titles: &[LicenceTitleId],
+        medicals: &[HeldMedical],
+        on: Date,
+        date_of_birth: Date,
+    ) -> Vec<MedicalCaution> {
+        let _ = date_of_birth;
+        medicals::medical_cautions(titles, medicals, on)
+    }
+
     /// For a flight test, each purpose passed gives its grant, in the order
     /// of the purposes, each once: a pilot licence, its title for the
     /// category of the flight's aircraft, as `licence_titles` lists it
@@ -320,13 +338,20 @@ impl LicensingAuthority for Casa {
         })
     }
 
+    /// The DME or GNSS arrival procedure (Table 61.935, item 20), which the checks of
+    /// reg 61.870(2) to (4) count as an instrument approach operation: see
+    /// `logbook::approach_types`.
+    fn approach_types(&self) -> Vec<Term> {
+        approach_types::approach_types()
+    }
+
     /// On any day up to and including the printed expiry date (reg
     /// 67.205(2), (3)), whatever the privilege, as no step-down from class 1
     /// to class 2 was found in Part 67; the date of birth is not read. A
-    /// commercial operation's need for a class 1 (reg 61.415(1)) is not
-    /// shown yet (au-casa#154). Which medicals a privilege accepts, so that
-    /// one only the multi-crew pilot licence grants needs a class 1, is the
-    /// privilege's own list (au-casa#159).
+    /// commercial operation's need for a class 1 (reg 61.415(1)) is given by
+    /// `medical_cautions`, not here (au-casa#154). Which medicals a privilege
+    /// accepts, so that one only the multi-crew pilot licence grants needs a
+    /// class 1, is the privilege's own list (au-casa#159).
     fn medical_in_force(
         &self,
         held: &HeldMedical,
@@ -432,15 +457,10 @@ impl LicensingAuthority for Casa {
     /// does: whether the device was an approved flight simulation training
     /// device applies to a session, whether it was a cross-country flight
     /// to a flight, the two guidance operations to an entry
-    /// with an approach or a DME or GNSS arrival, the route to a pilot in
-    /// command under supervision, and whether the person was receiving
-    /// flight training on the instructor's route. The DME or GNSS arrivals
-    /// question excludes operations also recorded in the entry's approaches,
-    /// as both count towards reg 61.870(2) and a count cannot be
-    /// de-duplicated against them, so do not reword it back. They
-    /// are asked whatever the flight rules, as reg 61.870 counts an
-    /// instrument approach operation, and before the guidance operations,
-    /// whose condition reads their answer.
+    /// with an approach (a DME or GNSS arrival procedure is recorded as
+    /// one), the
+    /// route to a pilot in command under supervision, and whether the person
+    /// was receiving flight training on the instructor's route.
     fn questions_for(&self, record: Record) -> Questions {
         match record {
             Record::Entry(_) => questions::ENTRY.clone(),
@@ -482,9 +502,16 @@ impl LicensingAuthority for Casa {
         ]
     }
 
-    /// An entry's information of version 1 is rewritten as version 2
-    /// (every answer kept, as version 2 only adds `cross_country_flight`), and refused as not
-    /// readable when it does not read as version 1. An assessment's of
+    /// An entry's information of version 1 or 2 is rewritten as version 3
+    /// (`entry_information::migrate_to_version_3`): every answer kept but
+    /// `dme_or_gnss_arrivals`, removed when it is absent, `null` or 0, as
+    /// version 2 only adds `cross_country_flight` and version 3 only removes
+    /// the count; refused as needing an answer (`MigrationRefused::NeedsAnswer`)
+    /// when it counts any arrival, naming the key, since version 3 records
+    /// each as an approach of CASA's type, which only the pilot can add, so
+    /// that the host shows it and no count is dropped without a word (the
+    /// owner, on au-casa#153); and as not readable when it does not read as
+    /// its version. An assessment's of
     /// version 3 is rewritten as version 4
     /// (`assessment_information::migrate_from_version_3`): every applicable
     /// answer kept, as version 4 only adds `licence_level` and a purpose for
@@ -501,7 +528,7 @@ impl LicensingAuthority for Casa {
     /// readable when it does not read as version 2; one whose aircraft is in
     /// no class is given no ratings, for the pilot to answer. It reads the
     /// class of the real entry the assessment names, so the host must pass
-    /// that entry, not a stand-in. Information of the current version (2 of
+    /// that entry, not a stand-in. Information of the current version (3 of
     /// an entry, 4 of an assessment) gives `Ok(None)` on its version alone,
     /// without its answers read: that is not a check of them, which is
     /// `problems_for`'s. An assessment's of version 1 has no migration, so it
@@ -540,9 +567,14 @@ impl LicensingAuthority for Casa {
             (Some(version), Record::Entry(_)) if version == current => Ok(None),
             (Some(0), Record::Entry(_)) => Err(too_old(0)),
             (Some(_), Record::Entry(_)) => {
-                entry_information::migrate_from_version_1(information)
+                entry_information::migrate_to_version_3(information)
                     .map(Some)
-                    .map_err(|error| MigrationRefused::Unreadable(error.to_string()))
+                    .map_err(|error| match error {
+                        EntryMigrationError::ArrivalsCounted(_) => {
+                            MigrationRefused::NeedsAnswer(error.to_string())
+                        }
+                        _ => MigrationRefused::Unreadable(error.to_string()),
+                    })
             }
         }
     }

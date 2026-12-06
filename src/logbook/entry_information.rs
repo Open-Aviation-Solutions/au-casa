@@ -33,21 +33,13 @@ pub struct EntryInformation {
     /// `receiving_flight_training`: whether the person was "receiving flight
     /// training" on the instructor's route (reg 61.095(3)(b)).
     pub receiving_flight_training: Option<bool>,
-    /// `azimuth_guidance_operation`: whether one of the entry's approaches,
-    /// or DME or GNSS arrivals, was an "azimuth guidance operation" (reg
-    /// 61.010; reg 61.870(6)).
+    /// `azimuth_guidance_operation`: whether one of the entry's approaches
+    /// was an "azimuth guidance operation" (reg 61.010; reg 61.870(6)).
     pub azimuth_guidance_operation: Option<bool>,
     /// `course_deviation_indicator_operation`: whether one of the entry's
-    /// approaches, or DME or GNSS arrivals, was a "course deviation
-    /// indicator operation" (reg 61.010; reg 61.870(7)).
+    /// approaches was a "course deviation indicator operation" (reg 61.010;
+    /// reg 61.870(7)).
     pub course_deviation_indicator_operation: Option<bool>,
-    /// `dme_or_gnss_arrivals`: how many instrument approach operations were
-    /// conducted "using distance measuring equipment or a global navigation
-    /// satellite system" (Table 61.935, item 20, "Approach – DME or GNSS
-    /// arrival procedure"), not also recorded in the entry's approaches (a
-    /// count cannot be de-duplicated against them). Stored as a JSON integer, as the kernel's
-    /// `Answer::Count` is.
-    pub dme_or_gnss_arrivals: Option<u64>,
     /// `cross_country_flight`: whether a flight was a "cross-country
     /// flight" (reg 61.010), for the whole flight. Added in version 2.
     pub cross_country_flight: Option<bool>,
@@ -119,12 +111,29 @@ pub(super) const RECEIVING_FLIGHT_TRAINING: &str = "receiving_flight_training";
 pub(super) const AZIMUTH_GUIDANCE_OPERATION: &str = "azimuth_guidance_operation";
 pub(super) const COURSE_DEVIATION_INDICATOR_OPERATION: &str =
     "course_deviation_indicator_operation";
-pub(super) const DME_OR_GNSS_ARRIVALS: &str = "dme_or_gnss_arrivals";
 pub(super) const CROSS_COUNTRY_FLIGHT: &str = "cross_country_flight";
 
 /// Every key of the format, in the order [`EntryInformation::to_information`]
 /// writes them: the one list both reading and writing go by.
-const KEYS: [&str; 7] = [
+const KEYS: [&str; 6] = [
+    APPROVED_FSTD,
+    ROUTE,
+    RECEIVING_FLIGHT_TRAINING,
+    AZIMUTH_GUIDANCE_OPERATION,
+    COURSE_DEVIATION_INDICATOR_OPERATION,
+    CROSS_COUNTRY_FLIGHT,
+];
+
+/// `dme_or_gnss_arrivals`, in versions 1 and 2: how many instrument approach
+/// operations were conducted "using distance measuring equipment or a global
+/// navigation satellite system" (Table 61.935, item 20), not also recorded in
+/// the entry's approaches. Version 3 records each as an approach of CASA's
+/// type "DME or GNSS arrival procedure" instead (au-casa#153).
+const DME_OR_GNSS_ARRIVALS: &str = "dme_or_gnss_arrivals";
+
+/// Version 2's keys: every key of version 3 and `dme_or_gnss_arrivals`, each
+/// meaning the same.
+const VERSION_2_KEYS: [&str; 7] = [
     APPROVED_FSTD,
     ROUTE,
     RECEIVING_FLIGHT_TRAINING,
@@ -152,12 +161,19 @@ const VERSION_1_KEYS: [&str; 6] = [
 pub(crate) enum EntryMigrationError {
     #[error("CASA's information on an entry is not a JSON object")]
     NotAnObject,
-    #[error("CASA's information on an entry is not of version 1 or 2")]
+    #[error("CASA's information on an entry is not of version 1, 2 or 3")]
     UnsupportedVersion,
     #[error("CASA's information on an entry has no key {0:?} in its version")]
     UnknownKey(String),
     #[error("CASA's information on an entry holds no answer of its kind under {0:?}")]
     InvalidAnswer(&'static str),
+    #[error(
+        "CASA's information on an entry counts {0} DME or GNSS arrivals under \
+         \"dme_or_gnss_arrivals\", which version 3 records as approaches of the type \
+         \"DME or GNSS arrival procedure\" instead: record each as an approach, remove the count, \
+         and bring the record up to date again"
+    )]
+    ArrivalsCounted(u64),
 }
 
 impl From<Unreadable> for EntryMigrationError {
@@ -171,28 +187,43 @@ impl From<Unreadable> for EntryMigrationError {
     }
 }
 
-// The migration reads version 2 with this version's reader: a new version
+// The migration reads version 3 with this version's reader: a new version
 // writes a migration of its own.
-const _: () = assert!(EntryInformation::VERSION == 2);
+const _: () = assert!(EntryInformation::VERSION == 3);
 
-/// Rewrite one entry's stored information of version 1 as version 2, for
+/// Rewrite one entry's stored information of version 1 or 2 as version 3,
+/// for
 /// [`LicensingAuthority::migrate_information`](logbook_shared_kernel::LicensingAuthority::migrate_information):
-/// restamped as version 2, with every answer kept, since version 2 only adds
-/// `cross_country_flight`. Each answer of version 1 is read as version 2
-/// reads it, as it means the same. Information of version 2 already is given
-/// back as it is, once it reads.
-pub(super) fn migrate_from_version_1(
+/// restamped as version 3, with every answer kept but `dme_or_gnss_arrivals`,
+/// which is removed when it is absent, `null` or 0. Version 2 only added
+/// `cross_country_flight` to version 1, and version 3 only removed the count,
+/// so each other answer is read as version 3 reads it, as it means the same.
+///
+/// A positive count is refused (`ArrivalsCounted`, which `Casa` gives as
+/// needing an answer), not dropped: version 3 records each arrival as an
+/// approach of CASA's type, which only the pilot, or a host that writes the
+/// approaches, can add (the owner, on au-casa#153).
+/// Information of version 3 already is given back as it is, once it reads.
+pub(super) fn migrate_to_version_3(
     information: &AuthoritySpecificInformation,
 ) -> Result<AuthoritySpecificInformation, EntryMigrationError> {
     let (version, keys) = match information.version() {
         Some(1) => (1, &VERSION_1_KEYS[..]),
-        Some(2) => (2, &KEYS[..]),
+        Some(2) => (2, &VERSION_2_KEYS[..]),
+        Some(3) => (3, &KEYS[..]),
         _ if !information.value().is_object() => return Err(EntryMigrationError::NotAnObject),
         _ => return Err(EntryMigrationError::UnsupportedVersion),
     };
-    EntryInformation::from_answers(stored::answers(information, version, keys, true)?)?;
-    let mut migrated = information.clone();
-    Questions::new(2, Vec::new())
+    let mut answers = stored::answers(information, version, keys, true)?.clone();
+    if let Some(count) = stored::answer(&answers, DME_OR_GNSS_ARRIVALS, Value::as_u64)? {
+        if count > 0 {
+            return Err(EntryMigrationError::ArrivalsCounted(count));
+        }
+    }
+    answers.remove(DME_OR_GNSS_ARRIVALS);
+    EntryInformation::from_answers(&answers)?;
+    let mut migrated = AuthoritySpecificInformation::new(Value::Object(answers));
+    Questions::new(3, Vec::new())
         .expect("no questions, so none holds a Condition::Holds")
         .stamp(&mut migrated);
     Ok(migrated)
@@ -200,13 +231,12 @@ pub(super) fn migrate_from_version_1(
 
 impl EntryInformation {
     /// The version of this format.
-    pub const VERSION: u32 = 2;
+    pub const VERSION: u32 = 3;
 
     /// Read stored information, which carries its version: it must be
     /// [`Self::VERSION`]. A key that is not this format's, or an answer not
-    /// of its key's kind, is refused, as is a count that is not a whole
-    /// number (`2.0` is not one); a `null` is no answer, as an absent key
-    /// is.
+    /// of its key's kind, is refused; a `null` is no answer, as an absent
+    /// key is.
     pub fn read(information: &AuthoritySpecificInformation) -> Result<Self, InformationError> {
         Self::read_with(information, true)
     }
@@ -244,7 +274,6 @@ impl EntryInformation {
             receiving_flight_training: yes_no(RECEIVING_FLIGHT_TRAINING)?,
             azimuth_guidance_operation: yes_no(AZIMUTH_GUIDANCE_OPERATION)?,
             course_deviation_indicator_operation: yes_no(COURSE_DEVIATION_INDICATOR_OPERATION)?,
-            dme_or_gnss_arrivals: stored::answer(answers, DME_OR_GNSS_ARRIVALS, Value::as_u64)?,
             cross_country_flight: yes_no(CROSS_COUNTRY_FLIGHT)?,
         })
     }
@@ -261,7 +290,6 @@ impl EntryInformation {
             self.receiving_flight_training.map(Value::from),
             self.azimuth_guidance_operation.map(Value::from),
             self.course_deviation_indicator_operation.map(Value::from),
-            self.dme_or_gnss_arrivals.map(Value::from),
             self.cross_country_flight.map(Value::from),
         ];
         stored::information(KEYS.into_iter().zip(values))

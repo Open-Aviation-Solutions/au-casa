@@ -31,7 +31,7 @@ takes `^0.1.3` and `^0.1.0`, `0.2.0` takes `^0.2.0` and `^0.1.0`, and `0.3.0`
 and `0.4.0` take `^0.5` and `^0.1.0`, with
 [logbook-shared-kernel](https://github.com/Open-Aviation-Solutions/logbook-shared-kernel)
 at `^0.2`, `0.5.0` takes it at `^0.5`, `0.6.0` and `0.7.0` at `^0.6`, and
-`0.8.0` at `^0.8`, `0.9.0` at `^0.9` and `0.10.0` and `0.11.0` at `^0.9.1`, and `0.11.1` at `^0.9.2`, and `0.12.0` at `^0.10.0`, and `0.13.0` at `^0.11.0`, and `0.14.0` at `^0.12.0`, and `0.15.0` at `^0.13.0`, and `0.15.1` at `^0.13.1`, and `0.16.0` at `^0.14.0`, and `0.17.0` at `^0.15.0`, and `0.17.1` at `^0.15.1`, and `0.18.0` at `^0.16.0`; `0.9.0` to `0.14.0` take icao-shared-kernel at `^0.6`, and `0.15.0` to `0.18.0` at `^0.7`.
+`0.8.0` at `^0.8`, `0.9.0` at `^0.9` and `0.10.0` and `0.11.0` at `^0.9.1`, and `0.11.1` at `^0.9.2`, and `0.12.0` at `^0.10.0`, and `0.13.0` at `^0.11.0`, and `0.14.0` at `^0.12.0`, and `0.15.0` at `^0.13.0`, and `0.15.1` at `^0.13.1`, and `0.16.0` at `^0.14.0`, and `0.17.0` at `^0.15.0`, and `0.17.1` at `^0.15.1`, and `0.18.0` at `^0.16.0`, and `0.19.0` at `^0.18.0`; `0.9.0` to `0.14.0` take icao-shared-kernel at `^0.6`, and `0.15.0` to `0.18.0` at `^0.7`, and `0.19.0` at `^0.8`.
 
 What is covered:
 
@@ -72,6 +72,8 @@ What is covered:
   instrument rating and its instrument endorsements, the private instrument
   rating and the night VFR rating), its minimum ages, and the medicals it
   lists (the class 1 and class 2 medical certificates) with when one is in force,
+  the approach type it declares beyond ICAO's (the DME or GNSS arrival procedure, which
+  reg 61.870's checks count as an instrument approach operation),
   and the questions CASA asks about an entry and an assessment, with the
   problems with their answers (such as reg 61.095(3)(b)'s "not receiving
   flight training"). CASA's answers are kept as its information on an entry

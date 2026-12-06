@@ -7,7 +7,7 @@
 use logbook_shared_kernel::{CurrencyCheck, CurrencyResult, Entry, EntryAccumulator, EventWindow};
 use time::Date;
 
-use super::instrument_approaches::{dme_or_gnss_arrivals, is_3d, WINDOW_DAYS};
+use super::instrument_approaches::{is_3d, operations, WINDOW_DAYS};
 
 const REQUIRED: usize = 1;
 
@@ -15,8 +15,8 @@ const REQUIRED: usize = 1;
 /// 90 days in an aircraft or an approved flight simulation training device
 /// for the purpose".
 ///
-/// Each entry supplies its approaches that were not 3D operations, and its
-/// DME or GNSS arrivals.
+/// Each entry supplies its instrument approach operations that were not 3D
+/// operations, its DME or GNSS arrivals among them.
 pub(crate) struct InstrumentApproaches2D {
     window: EventWindow,
 }
@@ -31,13 +31,8 @@ impl InstrumentApproaches2D {
 
 impl EntryAccumulator for InstrumentApproaches2D {
     fn accept_entry(&mut self, entry: &Entry) {
-        let operations = entry
-            .approaches()
-            .iter()
-            .filter(|approach| !is_3d(approach))
-            .count()
-            .saturating_add(dme_or_gnss_arrivals(entry));
-        self.window.record(entry, operations);
+        let operations = operations(entry).filter(|approach| !is_3d(approach));
+        self.window.record(entry, operations.count());
     }
 }
 

@@ -16,12 +16,13 @@ use icao_shared_kernel::{
     NationalityMark,
 };
 use logbook_shared_kernel::{
-    Approach, ApproachType, Assessment, AssessmentId, DayNight, Entry, EntryId, EntryParts,
-    InstrumentTime, Questions, Simulated, Subject,
+    Approach, ApproachProcedure, ApproachType, Assessment, AssessmentId, AuthorityId, DayNight,
+    Entry, EntryId, EntryParts, InstrumentTime, Questions, Simulated, Subject, TermId,
 };
 use time::Date;
 use uuid::Uuid;
 
+use crate::logbook::approach_types::DME_OR_GNSS_ARRIVAL_PROCEDURE;
 use crate::logbook::guards::tabled;
 use crate::logbook::{
     casa, AssessedPurpose, AssessmentInformation, CheckOutcome, CheckPurpose, CheckType,
@@ -131,24 +132,35 @@ pub(crate) fn simulated(id: &str, on: Date, designator: &str) -> EntryParts {
 
 /// An approach of this procedure, flown straight in (not circled).
 pub(crate) fn approach(procedure: ApproachType) -> Approach {
-    Approach::new(procedure, LocationIndicator::parse("YBAF").unwrap(), false)
+    Approach::new(procedure, LocationIndicator::parse("YBAF").ok(), false)
 }
 
 /// An approach of this procedure that ended in a circling manoeuvre.
 pub(crate) fn circled(procedure: ApproachType) -> Approach {
-    Approach::new(procedure, LocationIndicator::parse("YBAF").unwrap(), true)
+    Approach::new(procedure, LocationIndicator::parse("YBAF").ok(), true)
 }
 
-/// The parts, with CASA's information recording `count` DME or GNSS
-/// arrivals.
-pub(crate) fn arrivals(count: u64, parts: EntryParts) -> EntryParts {
-    informed(
-        EntryInformation {
-            dme_or_gnss_arrivals: Some(count),
-            ..EntryInformation::default()
-        },
-        parts,
-    )
+/// A DME or GNSS arrival procedure, CASA's approach type, at no aerodrome recorded, as
+/// one brought up to date from a count has none.
+pub(crate) fn arrival() -> Approach {
+    arrival_of(casa())
+}
+
+/// An approach of `authority`'s type `dme-or-gnss-arrival-procedure`, at no aerodrome.
+pub(crate) fn arrival_of(authority: AuthorityId) -> Approach {
+    let procedure = ApproachProcedure::Authority {
+        authority,
+        id: TermId::new(DME_OR_GNSS_ARRIVAL_PROCEDURE),
+    };
+    Approach::new(procedure, None, false)
+}
+
+/// The parts, recording `count` DME or GNSS arrivals as approaches.
+pub(crate) fn arrivals(count: usize, parts: EntryParts) -> EntryParts {
+    EntryParts {
+        approaches: vec![arrival(); count],
+        ..parts
+    }
 }
 
 /// The parts, with this as CASA's information, stamped with its version as
