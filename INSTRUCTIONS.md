@@ -189,7 +189,7 @@ answers one such question:
   one on the arrivals), as an arrival is an instrument approach operation
   too; the exclusion is no format change: the count was always meant as reg 61.870(2)'s operations, narrowing it only rules out counting one operation twice, and no stored answer existed when 0.11.0 released it); the approach type it declares
   beyond ICAO's (`approach_types`, in `logbook::approach_types`, au-casa#153,
-  pilot-logbook#325): the DME or GNSS arrival (Table 61.935, item 20,
+  pilot-logbook#325): the DME or GNSS arrival procedure (Table 61.935, item 20,
   "Approach – DME or GNSS arrival procedure"), "an instrument approach
   operation" that no ICAO type stands behind, so it has no 2D or 3D class
   of the kernel's; regs 61.870(2) and (3) count it as an instrument
@@ -585,7 +585,9 @@ holds the first two to the stored names):
   others are `simulated-flight-time`, `solo-flight-time` and
   `cross-country-flight-time`.
 - An approach type's (`approach_types`) is its Part 61 name in lower case
-  joined by `-`: `dme-or-gnss-arrival`, named "DME or GNSS arrival". A host
+  joined by `-`: `dme-or-gnss-arrival-procedure`, named "DME or GNSS arrival procedure"
+  (the owner, on au-casa#153: Part 61's term exactly, with no "approach"
+  added, as a host shows it among the approach types). A host
   stores it on an entry's approach, so it does not change.
 
 ## Reading Part 61 for licences and category ratings

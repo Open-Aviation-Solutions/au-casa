@@ -22,7 +22,7 @@ use logbook_shared_kernel::{
 use time::Date;
 use uuid::Uuid;
 
-use crate::logbook::approach_types::DME_OR_GNSS_ARRIVAL;
+use crate::logbook::approach_types::DME_OR_GNSS_ARRIVAL_PROCEDURE;
 use crate::logbook::guards::tabled;
 use crate::logbook::{
     casa, AssessedPurpose, AssessmentInformation, CheckOutcome, CheckPurpose, CheckType,
@@ -140,17 +140,17 @@ pub(crate) fn circled(procedure: ApproachType) -> Approach {
     Approach::new(procedure, LocationIndicator::parse("YBAF").ok(), true)
 }
 
-/// A DME or GNSS arrival, CASA's approach type, at no aerodrome recorded, as
+/// A DME or GNSS arrival procedure, CASA's approach type, at no aerodrome recorded, as
 /// one brought up to date from a count has none.
 pub(crate) fn arrival() -> Approach {
     arrival_of(casa())
 }
 
-/// An approach of `authority`'s type `dme-or-gnss-arrival`, at no aerodrome.
+/// An approach of `authority`'s type `dme-or-gnss-arrival-procedure`, at no aerodrome.
 pub(crate) fn arrival_of(authority: AuthorityId) -> Approach {
     let procedure = ApproachProcedure::Authority {
         authority,
-        id: TermId::new(DME_OR_GNSS_ARRIVAL),
+        id: TermId::new(DME_OR_GNSS_ARRIVAL_PROCEDURE),
     };
     Approach::new(procedure, None, false)
 }
