@@ -1268,8 +1268,8 @@ fn a_count_of_arrivals_is_refused(#[case] version: u32) {
             &AuthoritySpecificInformation::new(stored),
         )
         .unwrap_err();
-    let MigrationRefused::Unreadable(text) = refused else {
-        panic!("{refused:?} is not a refusal as unreadable");
+    let MigrationRefused::NeedsAnswer(text) = refused else {
+        panic!("{refused:?} is not a refusal as needing an answer");
     };
     assert!(text.contains("\"dme_or_gnss_arrivals\""), "{text}");
 }

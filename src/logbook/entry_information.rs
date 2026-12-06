@@ -199,9 +199,10 @@ const _: () = assert!(EntryInformation::VERSION == 3);
 /// `cross_country_flight` to version 1, and version 3 only removed the count,
 /// so each other answer is read as version 3 reads it, as it means the same.
 ///
-/// A positive count is refused (`ArrivalsCounted`), not dropped: version 3
-/// records each arrival as an approach of CASA's type, which only the pilot,
-/// or a host that writes the approaches, can add (the owner, on au-casa#153).
+/// A positive count is refused (`ArrivalsCounted`, which `Casa` gives as
+/// needing an answer), not dropped: version 3 records each arrival as an
+/// approach of CASA's type, which only the pilot, or a host that writes the
+/// approaches, can add (the owner, on au-casa#153).
 /// Information of version 3 already is given back as it is, once it reads.
 pub(super) fn migrate_to_version_3(
     information: &AuthoritySpecificInformation,

@@ -45,6 +45,7 @@ mod totals;
 pub(crate) use assessment_information::{
     AssessedPurpose, AssessmentInformation, CheckOutcome, CheckPurpose, CheckType, PurposeKind,
 };
+use entry_information::EntryMigrationError;
 pub(crate) use entry_information::{EntryInformation, SupervisionRoute};
 
 use std::collections::BTreeSet;
@@ -486,10 +487,12 @@ impl LicensingAuthority for Casa {
     /// (`entry_information::migrate_to_version_3`): every answer kept but
     /// `dme_or_gnss_arrivals`, removed when it is absent, `null` or 0, as
     /// version 2 only adds `cross_country_flight` and version 3 only removes
-    /// the count; refused as not readable when it counts any arrival, naming
-    /// the key, since version 3 records each as an approach of CASA's type,
-    /// which the migration cannot add (the owner, on au-casa#153), or when it
-    /// does not read as its version. An assessment's of
+    /// the count; refused as needing an answer (`MigrationRefused::NeedsAnswer`)
+    /// when it counts any arrival, naming the key, since version 3 records
+    /// each as an approach of CASA's type, which only the pilot can add, so
+    /// that the host shows it and no count is dropped without a word (the
+    /// owner, on au-casa#153); and as not readable when it does not read as
+    /// its version. An assessment's of
     /// version 3 is rewritten as version 4
     /// (`assessment_information::migrate_from_version_3`): every applicable
     /// answer kept, as version 4 only adds `licence_level` and a purpose for
@@ -547,7 +550,12 @@ impl LicensingAuthority for Casa {
             (Some(_), Record::Entry(_)) => {
                 entry_information::migrate_to_version_3(information)
                     .map(Some)
-                    .map_err(|error| MigrationRefused::Unreadable(error.to_string()))
+                    .map_err(|error| match error {
+                        EntryMigrationError::ArrivalsCounted(_) => {
+                            MigrationRefused::NeedsAnswer(error.to_string())
+                        }
+                        _ => MigrationRefused::Unreadable(error.to_string()),
+                    })
             }
         }
     }

@@ -182,7 +182,9 @@ answers one such question:
   the pilot answers it for a flight stored before it was asked; the azimuth
   guidance and course deviation indicator operations apply to an entry that
   records an approach (`Condition::AnyApproach`), a DME or GNSS arrival
-  among them, as each operation is "an instrument approach operation"; no
+  among them, as each operation is "an instrument approach operation", and
+  the checks of regs 61.870(6) and (7) count an answer only on an entry with
+  an approach they read (not only another authority's type); no
   question asks for a count of DME or GNSS arrivals, which are recorded as
   approaches from version 3, au-casa#153); the approach type it declares
   beyond ICAO's (`approach_types`, in `logbook::approach_types`, au-casa#153,
@@ -688,8 +690,9 @@ entry and for an assessment, and refuses by the kernel's kinds: newer than the
 current version, older than every migration kept (version 0 of an entry; any
 version before 2 of an assessment, as none is kept) and not readable
 (information with no version, that is not an object, of version 1 or 2 of an
-entry or version 2 or 3 of an assessment that does not read, and of version 1
-or 2 of an entry that counts any DME or GNSS arrival). Version 2 or 3
+entry or version 2 or 3 of an assessment that does not read). Version 1 or 2
+of an entry is refused as needing an answer (`MigrationRefused::NeedsAnswer`)
+when it counts any DME or GNSS arrival. Version 2 or 3
 of an assessment is refused as needing an answer
 (`MigrationRefused::NeedsAnswer`) when it is a flight test whose purposes
 include `instrument_endorsement`, which is to be replaced by a purpose for
@@ -703,8 +706,11 @@ The migrations so far are `entry_information::migrate_to_version_3`
 (au-casa#153), from version 1 or 2 of the information on an entry to version
 3, which removed `dme_or_gnss_arrivals`: it restamps the version and keeps
 every answer but the count, which it removes when it is absent, `null` or 0,
-and refuses a positive count as not readable, naming the key, so that no
-count is dropped without a word, since version 3 records each arrival as an
+and refuses a positive count as needing an answer, naming the key, so that
+the host shows it and no count is dropped without a word (the decision on
+au-casa#153 named `Unreadable`, but a host takes that for damaged information
+and leaves the entry out without showing why, which is the silent loss the
+decision was to prevent), since version 3 records each arrival as an
 approach of CASA's type, which a migration of the information cannot add (the
 owner, on au-casa#153: pilot-logbook converts none, as the owner's logbook
 stores no count, so the host reads no key of CASA's, and au-casa#68 has no

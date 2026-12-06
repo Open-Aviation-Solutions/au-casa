@@ -10,7 +10,7 @@
 use logbook_shared_kernel::{CurrencyCheck, CurrencyResult, Entry, EntryAccumulator, EventWindow};
 use time::Date;
 
-use super::instrument_approaches::WINDOW_DAYS;
+use super::instrument_approaches::{operations, WINDOW_DAYS};
 use crate::logbook::{information, EntryInformation};
 
 const REQUIRED: usize = 1;
@@ -22,7 +22,9 @@ const REQUIRED: usize = 1;
 /// An entry supplies one operation when CASA's information on it answers
 /// yes; none when it answers no, gives no answer, or cannot be read, or
 /// records no approach (a DME or GNSS arrival is recorded as one), for which
-/// the question does not apply.
+/// the question does not apply, or only approaches of another authority's
+/// type, which CASA does not know: the question is asked of those (the
+/// kernel's `AnyApproach` holds for any type), but the answer is not counted.
 pub(crate) struct GuidanceOperations {
     window: EventWindow,
     conducted: fn(&EntryInformation) -> Option<bool>,
@@ -58,9 +60,10 @@ impl GuidanceOperations {
 
 impl EntryAccumulator for GuidanceOperations {
     fn accept_entry(&mut self, entry: &Entry) {
-        let conducted = information(entry)
-            .and_then(|information| (self.conducted)(&information))
-            .unwrap_or(false);
+        let conducted = operations(entry).next().is_some()
+            && information(entry)
+                .and_then(|information| (self.conducted)(&information))
+                .unwrap_or(false);
         self.window.record(entry, usize::from(conducted));
     }
 }
@@ -78,7 +81,9 @@ mod tests {
     use time::Duration;
 
     use super::*;
-    use crate::logbook::test_support::{aeroplane, approach, arrivals, entry, informed, simulated};
+    use crate::logbook::test_support::{
+        aeroplane, approach, arrival_of, arrivals, entry, informed, simulated,
+    };
 
     const REFERENCE: Date = date!(2024 - 09 - 01);
     const ON: Date = date!(2024 - 08 - 20);
@@ -175,6 +180,23 @@ mod tests {
                 arrivals(1, aeroplane("a", ON)),
             )));
             assert!(check.result().is_current(), "{name}");
+        }
+    }
+
+    /// An entry whose only approach is of another authority's type is asked
+    /// the questions, but CASA does not know that type, so the answer is not
+    /// counted.
+    #[test]
+    fn an_answer_stored_with_only_another_authoritys_approach_is_no_operation() {
+        let other = logbook_shared_kernel::AuthorityId::new("NZ", "CAA").unwrap();
+        for (name, check, information) in checks(Some(true)) {
+            let parts = EntryParts {
+                approaches: vec![arrival_of(other.clone())],
+                ..aeroplane("a", ON)
+            };
+            let mut check = check(REFERENCE);
+            check.accept_entry(&entry(informed(information, parts)));
+            assert!(!check.result().is_current(), "{name}");
         }
     }
 
