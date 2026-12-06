@@ -16,7 +16,7 @@ use logbook_shared_kernel::{
 };
 use time::Date;
 
-use super::instrument_approaches::is_3d;
+use super::instrument_approaches::{is_3d, operations};
 pub(super) use super::instrument_proficiency_check::Basis;
 use super::instrument_proficiency_check::{passed_basis, qualifies};
 use crate::logbook::{assessment_information, stored_assessment_information};
@@ -74,14 +74,16 @@ pub(super) struct AssessedFlights<'a> {
 
 /// Adds what `entry` recorded to its flight's.
 fn fold(flown: &mut BTreeMap<SubjectId, Flown>, subject: SubjectId, entry: &Entry) {
-    let approaches = entry.approaches();
+    // CASA's reading of an approach, as reg 61.870's: not another
+    // authority's type, which it does not know.
+    let approaches: Vec<_> = operations(entry).collect();
     let flight = flown.entry(subject).or_insert(Flown {
         circling: false,
         three_d: false,
         single_pilot: true,
     });
     flight.circling |= approaches.iter().any(|approach| approach.circled());
-    flight.three_d |= approaches.iter().any(is_3d);
+    flight.three_d |= approaches.iter().copied().any(is_3d);
     flight.single_pilot &= entry.capacity() != Capacity::CoPilot;
 }
 

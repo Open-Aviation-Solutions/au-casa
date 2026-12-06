@@ -24,6 +24,7 @@
 //! use au_casa::logbook::AssessmentInformation;
 //! ```
 
+mod approach_types;
 mod assessment_information;
 mod currency;
 mod entry_information;
@@ -318,6 +319,13 @@ impl LicensingAuthority for Casa {
                    don't have an ARN yet, apply for one in myCASA, and CASA emails it to you."
                 .to_string(),
         })
+    }
+
+    /// The DME or GNSS arrival procedure (Table 61.935, item 20), which the checks of
+    /// reg 61.870(2) to (4) count as an instrument approach operation: see
+    /// `logbook::approach_types`.
+    fn approach_types(&self) -> Vec<Term> {
+        approach_types::approach_types()
     }
 
     /// On any day up to and including the printed expiry date (reg

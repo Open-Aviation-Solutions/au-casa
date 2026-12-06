@@ -13,6 +13,7 @@ use logbook_shared_kernel::{
 use time::Date;
 
 use crate::aircraft::AircraftCategory;
+use crate::logbook::approach_types::is_dme_or_gnss_arrival;
 use crate::logbook::guards::is_category;
 use crate::logbook::information;
 
@@ -32,6 +33,19 @@ pub(super) fn is_3d(approach: &Approach) -> bool {
         ApproachProcedure::Icao(procedure) => procedure.is_3d(),
         ApproachProcedure::Authority { .. } => false,
     }
+}
+
+/// The entry's approaches that reg 61.870 counts as instrument approach
+/// operations: each of ICAO's types, and CASA's DME or GNSS arrival procedure ("an
+/// instrument approach operation using distance measuring equipment or a
+/// global navigation satellite system", Table 61.935, item 20), whatever the
+/// flight rules, as [`dme_or_gnss_arrivals`] are. Another authority's type is
+/// not counted, as CASA does not know what it is.
+pub(super) fn operations(entry: &Entry) -> impl Iterator<Item = &Approach> {
+    entry.approaches().iter().filter(|approach| {
+        matches!(approach.procedure(), ApproachProcedure::Icao(_))
+            || is_dme_or_gnss_arrival(approach)
+    })
 }
 
 /// The DME or GNSS arrivals an entry records in CASA's information, each an
@@ -58,8 +72,9 @@ fn required(category: Option<AircraftCategory>) -> usize {
     }
 }
 
-/// One of regs 61.870(2) and (3). Each entry supplies its approaches and
-/// its DME or GNSS arrivals.
+/// One of regs 61.870(2) and (3). Each entry supplies its approaches that
+/// are instrument approach operations ([`operations`]) and the DME or GNSS
+/// arrivals its information counts.
 pub(crate) struct InstrumentApproaches {
     window: EventWindow,
     /// The category an entry must be known to be in, for reg 61.870(3).
@@ -102,9 +117,8 @@ impl EntryAccumulator for InstrumentApproaches {
         {
             return;
         }
-        let operations = entry
-            .approaches()
-            .len()
+        let operations = operations(entry)
+            .count()
             .saturating_add(dme_or_gnss_arrivals(entry));
         self.window.record(entry, operations);
     }
@@ -118,13 +132,16 @@ impl CurrencyCheck for InstrumentApproaches {
 
 #[cfg(test)]
 mod tests {
-    use logbook_shared_kernel::{ApproachType, EntryParts, Expiry, RnpApchMinima, Subject};
+    use logbook_shared_kernel::{
+        ApproachType, AuthorityId, EntryParts, Expiry, RnpApchMinima, Subject,
+    };
     use time::macros::date;
     use time::Duration;
 
     use super::*;
     use crate::logbook::test_support::{
-        aeroplane, approach, arrivals, circled, entry, flown, simulated, unclassified,
+        aeroplane, approach, arrival, arrival_of, arrivals, circled, entry, flown, simulated,
+        unclassified,
     };
 
     const REFERENCE: Date = date!(2024 - 09 - 01);
@@ -187,6 +204,31 @@ mod tests {
         assert_eq!(r.found, 3);
     }
 
+    /// An arrival recorded as an approach of CASA's type, at no aerodrome,
+    /// is an instrument approach operation as any approach is.
+    #[test]
+    fn an_arrival_recorded_as_an_approach_is_an_instrument_approach_operation() {
+        let e = entry(EntryParts {
+            approaches: vec![approach(ApproachType::Vor), arrival(), arrival()],
+            ..aeroplane("a", date!(2024 - 08 - 20))
+        });
+        let r = result(&[e]);
+        assert!(r.is_current());
+        assert_eq!(r.found, 3);
+    }
+
+    /// CASA knows only its own types: another authority's of the same id is
+    /// not CASA's arrival, and is not counted.
+    #[test]
+    fn another_authoritys_approach_type_is_not_counted() {
+        let other = AuthorityId::new("NZ", "CAA").unwrap();
+        let e = entry(EntryParts {
+            approaches: vec![arrival_of(other); 3],
+            ..aeroplane("a", date!(2024 - 08 - 20))
+        });
+        assert_eq!(result(&[e]).found, 0);
+    }
+
     #[test]
     fn an_entry_reports_every_operation_it_records() {
         let r = result(&[entry(arrivals(5, aeroplane("a", date!(2024 - 08 - 20))))]);
@@ -235,6 +277,15 @@ mod tests {
     #[test]
     fn a_dme_or_gnss_arrival_is_an_operation_in_the_category() {
         let e = entry(arrivals(1, aeroplane("a", date!(2024 - 08 - 20))));
+        assert!(in_category(AircraftCategory::Aeroplane, &[e]).is_current());
+    }
+
+    #[test]
+    fn an_arrival_recorded_as_an_approach_is_an_operation_in_the_category() {
+        let e = entry(EntryParts {
+            approaches: vec![arrival()],
+            ..aeroplane("a", date!(2024 - 08 - 20))
+        });
         assert!(in_category(AircraftCategory::Aeroplane, &[e]).is_current());
     }
 

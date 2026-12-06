@@ -72,6 +72,8 @@ What is covered:
   instrument rating and its instrument endorsements, the private instrument
   rating and the night VFR rating), its minimum ages, and the medicals it
   lists (the class 1 and class 2 medical certificates) with when one is in force,
+  the approach type it declares beyond ICAO's (the DME or GNSS arrival procedure, which
+  reg 61.870's checks count as an instrument approach operation),
   and the questions CASA asks about an entry and an assessment, with the
   problems with their answers (such as reg 61.095(3)(b)'s "not receiving
   flight training"). CASA's answers are kept as its information on an entry
