@@ -528,12 +528,24 @@ read. Part 67 is not in pilot-logbook's `docs/part61/`: its readings are
 from that repository's `docs/medical-certificates-by-authority.md`.
 
 Every privilege lists a class 1 or a class 2, any one of them (regs
-61.405(1)(a), 61.410(1)(a)). **A known gap, accepted by the owner:** a holder
-of a commercial, multi-crew or air transport pilot licence needs a class 1
-(reg 61.415(1)), and a class 2 is enough only for a commercial or air
-transport pilot licence holder in an activity a private pilot licence would
-authorise (reg 61.415(2)). The privileges are not split by operation, so a
-class 2 reads as enough for every privilege; au-casa#154 closes this.
+61.405(1)(a), 61.410(1)(a)), and the privileges are not split by operation
+(the owner, on au-casa#154): a commercial, multi-crew or air transport pilot
+licence holder needs a class 1 (reg 61.415(1)), and a class 2 is enough only
+for a commercial or air transport pilot licence holder in an activity a
+private pilot licence would authorise (reg 61.415(2)). So `medical_cautions`
+(logbook-shared-kernel 0.18, `logbook::medicals`) gives one caution, in
+CASA's words, when the titles held (any category rating, the gyroplane's included) include a commercial or air transport
+pilot licence's and a class 2 is in force on `on` with no class 1: "Your class
+2 medical certificate covers only what a private pilot licence would authorise
+(reg 61.415(2)). To exercise your CPL's other privileges, you need a class 1
+medical certificate.", naming "ATPL" when both licences are held. Which
+medicals count is `medical_in_force`'s rule (CASA's own, up to the printed
+expiry), applied to every medical the host passes; the date of birth is not
+read. Not handled: a recreational aviation medical practitioner's certificate
+(reg 61.415(3)), until it is listed as a medical; a medical exemption (reg
+61.415(1)(b)), as exemptions are not listed as medicals; the multi-crew pilot
+licence alone (au-casa#159), whose need for a class 1 is shown through the
+privileges, not by this caution.
 
 A medical's id is its Part 61 name in lower case joined by `-`
 (`class-1-medical-certificate`, `class-2-medical-certificate`), and a host

@@ -77,7 +77,7 @@ pub(crate) fn pilot_licences_in(
 }
 
 /// Every title of the kernel and of CASA's own, each with its Part 61 term.
-fn titles_with_part61_terms() -> Vec<(LicenceTitleId, Part61Term)> {
+pub(super) fn titles_with_part61_terms() -> Vec<(LicenceTitleId, Part61Term)> {
     let annex_1 = ANNEX_1_TITLES.into_iter().filter_map(|title| {
         part61_term(title).map(|part61| (LicenceTitleId::Annex1(title), part61))
     });
