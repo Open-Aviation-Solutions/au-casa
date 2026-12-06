@@ -179,25 +179,22 @@ answers one such question:
   (`Condition::Flight`, since a session has simulated flight time, not
   flight time), for the whole flight, first of the questions that apply to
   every flight, and is not required: an unanswered flight is not one, and
-  the pilot answers it for a flight stored before it was asked; the DME or
-  GNSS arrivals, which exclude operations also recorded in the entry's
-  approaches (both count towards reg 61.870(2), and a count cannot be
-  de-duplicated against them, so the wording must keep excluding them), are
-  asked whatever the flight rules, and before the azimuth guidance and course deviation indicator
-  operations, which apply to an entry that records an approach or a DME or
-  GNSS arrival (`Condition::Any` of `AnyApproach` and a `CountAtLeast` of
-  one on the arrivals), as an arrival is an instrument approach operation
-  too; the exclusion is no format change: the count was always meant as reg 61.870(2)'s operations, narrowing it only rules out counting one operation twice, and no stored answer existed when 0.11.0 released it); the approach type it declares
+  the pilot answers it for a flight stored before it was asked; the azimuth
+  guidance and course deviation indicator operations apply to an entry that
+  records an approach (`Condition::AnyApproach`), a DME or GNSS arrival
+  among them, as each operation is "an instrument approach operation"; no
+  question asks for a count of DME or GNSS arrivals, which are recorded as
+  approaches from version 3, au-casa#153); the approach type it declares
   beyond ICAO's (`approach_types`, in `logbook::approach_types`, au-casa#153,
   pilot-logbook#325): the DME or GNSS arrival (Table 61.935, item 20,
   "Approach – DME or GNSS arrival procedure"), "an instrument approach
   operation" that no ICAO type stands behind, so it has no 2D or 3D class
   of the kernel's; regs 61.870(2) and (3) count it as an instrument
-  approach operation and reg 61.870(4) as a 2D one, as they count the
-  arrivals, with or without an aerodrome, matched on both the approach's
-  `authority` and its `id`; an approach of another authority's type is
-  counted by none of reg 61.870's checks, as CASA does not know what it
-  is; and the problems with the
+  approach operation and reg 61.870(4) as a 2D one, as they counted the
+  arrivals before, with or without an aerodrome, matched on both the
+  approach's `authority` and its `id`; an approach of another authority's
+  type is counted by none of reg 61.870's checks, as CASA does not know
+  what it is; and the problems with the
   answers (`problems_for`): information it cannot read, so that the host
   does not stamp and save it, reg 61.095(3)(b)'s "the person is not
   receiving flight training", where that question applies, and an
@@ -689,24 +686,32 @@ rewriting them then, with no data repository branch.
 entry and for an assessment, and refuses by the kernel's kinds: newer than the
 current version, older than every migration kept (version 0 of an entry; any
 version before 2 of an assessment, as none is kept) and not readable
-(information with no version, that is not an object, of version 1 of an
-entry or version 2 or 3 of an assessment that does not read). Version 2 or 3
+(information with no version, that is not an object, of version 1 or 2 of an
+entry or version 2 or 3 of an assessment that does not read, and of version 1
+or 2 of an entry that counts any DME or GNSS arrival). Version 2 or 3
 of an assessment is refused as needing an answer
 (`MigrationRefused::NeedsAnswer`) when it is a flight test whose purposes
 include `instrument_endorsement`, which is to be replaced by a purpose for
 each instrument endorsement the test was for, or when its purposes include
-an aircraft category rating without `licence_level`. Version 2 of an
+an aircraft category rating without `licence_level`. Version 3 of an
 entry or version 4 of an assessment gives `Ok(None)` on its version alone, without its answers read (`Ok(None)` is not a
 check of them, which is `problems_for`'s: the owner's decision on
 logbook-shared-kernel#45).
 
-The migrations so far are `entry_information::migrate_from_version_1`
-(au-casa#86, public in 0.10.0 to 0.11.1 as
-`logbook::migrate_entry_information_from_version_1`, crate-private from
-0.12.0, as `migrate_information` supersedes it), from version 1 of the information on an entry to
-version 2, which added `cross_country_flight`: it restamps the version and
-keeps every answer, so it refuses only information that reads as neither
-version. `assessment_information::migrate_from_version_2` (au-casa#131)
+The migrations so far are `entry_information::migrate_to_version_3`
+(au-casa#153), from version 1 or 2 of the information on an entry to version
+3, which removed `dme_or_gnss_arrivals`: it restamps the version and keeps
+every answer but the count, which it removes when it is absent, `null` or 0,
+and refuses a positive count as not readable, naming the key, so that no
+count is dropped without a word, since version 3 records each arrival as an
+approach of CASA's type, which a migration of the information cannot add (the
+owner, on au-casa#153: pilot-logbook converts none, as the owner's logbook
+stores no count, so the host reads no key of CASA's, and au-casa#68 has no
+exception). Version 1, which version 2 only added `cross_country_flight` to,
+goes straight to version 3; its migration to version 2 was
+`entry_information::migrate_from_version_1` (au-casa#86, public in 0.10.0 to
+0.11.1 as `logbook::migrate_entry_information_from_version_1`, crate-private
+from 0.12.0), which this one replaces. `assessment_information::migrate_from_version_2` (au-casa#131)
 rewrites the information on an assessment from version 2 to version 3,
 which asks what a flight review was for: a flight review's outcome is moved
 to the class rating of its entry's aircraft (`flight_review_ratings`), so

@@ -438,15 +438,9 @@ impl LicensingAuthority for Casa {
     /// does: whether the device was an approved flight simulation training
     /// device applies to a session, whether it was a cross-country flight
     /// to a flight, the two guidance operations to an entry
-    /// with an approach or a DME or GNSS arrival, the route to a pilot in
-    /// command under supervision, and whether the person was receiving
-    /// flight training on the instructor's route. The DME or GNSS arrivals
-    /// question excludes operations also recorded in the entry's approaches,
-    /// as both count towards reg 61.870(2) and a count cannot be
-    /// de-duplicated against them, so do not reword it back. They
-    /// are asked whatever the flight rules, as reg 61.870 counts an
-    /// instrument approach operation, and before the guidance operations,
-    /// whose condition reads their answer.
+    /// with an approach (a DME or GNSS arrival is recorded as one), the
+    /// route to a pilot in command under supervision, and whether the person
+    /// was receiving flight training on the instructor's route.
     fn questions_for(&self, record: Record) -> Questions {
         match record {
             Record::Entry(_) => questions::ENTRY.clone(),
@@ -488,9 +482,14 @@ impl LicensingAuthority for Casa {
         ]
     }
 
-    /// An entry's information of version 1 is rewritten as version 2
-    /// (every answer kept, as version 2 only adds `cross_country_flight`), and refused as not
-    /// readable when it does not read as version 1. An assessment's of
+    /// An entry's information of version 1 or 2 is rewritten as version 3
+    /// (`entry_information::migrate_to_version_3`): every answer kept but
+    /// `dme_or_gnss_arrivals`, removed when it is absent, `null` or 0, as
+    /// version 2 only adds `cross_country_flight` and version 3 only removes
+    /// the count; refused as not readable when it counts any arrival, naming
+    /// the key, since version 3 records each as an approach of CASA's type,
+    /// which the migration cannot add (the owner, on au-casa#153), or when it
+    /// does not read as its version. An assessment's of
     /// version 3 is rewritten as version 4
     /// (`assessment_information::migrate_from_version_3`): every applicable
     /// answer kept, as version 4 only adds `licence_level` and a purpose for
@@ -507,7 +506,7 @@ impl LicensingAuthority for Casa {
     /// readable when it does not read as version 2; one whose aircraft is in
     /// no class is given no ratings, for the pilot to answer. It reads the
     /// class of the real entry the assessment names, so the host must pass
-    /// that entry, not a stand-in. Information of the current version (2 of
+    /// that entry, not a stand-in. Information of the current version (3 of
     /// an entry, 4 of an assessment) gives `Ok(None)` on its version alone,
     /// without its answers read: that is not a check of them, which is
     /// `problems_for`'s. An assessment's of version 1 has no migration, so it
@@ -546,7 +545,7 @@ impl LicensingAuthority for Casa {
             (Some(version), Record::Entry(_)) if version == current => Ok(None),
             (Some(0), Record::Entry(_)) => Err(too_old(0)),
             (Some(_), Record::Entry(_)) => {
-                entry_information::migrate_from_version_1(information)
+                entry_information::migrate_to_version_3(information)
                     .map(Some)
                     .map_err(|error| MigrationRefused::Unreadable(error.to_string()))
             }

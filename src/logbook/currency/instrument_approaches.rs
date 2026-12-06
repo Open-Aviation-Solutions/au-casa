@@ -15,7 +15,6 @@ use time::Date;
 use crate::aircraft::AircraftCategory;
 use crate::logbook::approach_types::is_dme_or_gnss_arrival;
 use crate::logbook::guards::is_category;
-use crate::logbook::information;
 
 /// "Within the previous 90 days", in each of regs 61.870(2) to (7).
 pub(super) const WINDOW_DAYS: u32 = 90;
@@ -39,27 +38,15 @@ pub(super) fn is_3d(approach: &Approach) -> bool {
 /// operations: each of ICAO's types, and CASA's DME or GNSS arrival ("an
 /// instrument approach operation using distance measuring equipment or a
 /// global navigation satellite system", Table 61.935, item 20), whatever the
-/// flight rules, as [`dme_or_gnss_arrivals`] are. Another authority's type is
-/// not counted, as CASA does not know what it is.
+/// flight rules: reg 61.870 counts instrument approach operations
+/// "conducted", and item 20's "under the IFR" is the endorsement's
+/// privilege, not what an arrival is. Another authority's type is not
+/// counted, as CASA does not know what it is.
 pub(super) fn operations(entry: &Entry) -> impl Iterator<Item = &Approach> {
     entry.approaches().iter().filter(|approach| {
         matches!(approach.procedure(), ApproachProcedure::Icao(_))
             || is_dme_or_gnss_arrival(approach)
     })
-}
-
-/// The DME or GNSS arrivals an entry records in CASA's information, each an
-/// instrument approach operation "using distance measuring equipment or a
-/// global navigation satellite system" (Table 61.935, item 20, which names
-/// the arrival procedure), whatever the flight rules: reg 61.870 counts
-/// instrument approach operations "conducted", and item 20's "under the IFR"
-/// is the endorsement's privilege, not what an arrival is. None when it
-/// records no count, or has information that cannot be read; a count too big
-/// for `usize` saturates at `usize::MAX`.
-pub(super) fn dme_or_gnss_arrivals(entry: &Entry) -> usize {
-    information(entry)
-        .and_then(|information| information.dme_or_gnss_arrivals)
-        .map_or(0, |count| usize::try_from(count).unwrap_or(usize::MAX))
 }
 
 /// The operations needed: "at least 3" in any category (reg 61.870(2)),
@@ -73,8 +60,7 @@ fn required(category: Option<AircraftCategory>) -> usize {
 }
 
 /// One of regs 61.870(2) and (3). Each entry supplies its approaches that
-/// are instrument approach operations ([`operations`]) and the DME or GNSS
-/// arrivals its information counts.
+/// are instrument approach operations ([`operations`]).
 pub(crate) struct InstrumentApproaches {
     window: EventWindow,
     /// The category an entry must be known to be in, for reg 61.870(3).
@@ -117,10 +103,7 @@ impl EntryAccumulator for InstrumentApproaches {
         {
             return;
         }
-        let operations = operations(entry)
-            .count()
-            .saturating_add(dme_or_gnss_arrivals(entry));
-        self.window.record(entry, operations);
+        self.window.record(entry, operations(entry).count());
     }
 }
 
@@ -193,17 +176,6 @@ mod tests {
         assert!(result(&[e1, e2]).is_current());
     }
 
-    #[test]
-    fn dme_or_gnss_arrivals_are_instrument_approach_operations() {
-        let e = entry(EntryParts {
-            approaches: vec![approach(ApproachType::Vor)],
-            ..arrivals(2, aeroplane("a", date!(2024 - 08 - 20)))
-        });
-        let r = result(&[e]);
-        assert!(r.is_current());
-        assert_eq!(r.found, 3);
-    }
-
     /// An arrival recorded as an approach of CASA's type, at no aerodrome,
     /// is an instrument approach operation as any approach is.
     #[test]
@@ -272,12 +244,6 @@ mod tests {
         assert_eq!(r.found, 2);
         assert_eq!(r.expiry, Some(Expiry::On(on + Duration::days(90))));
         assert!(!in_category(AircraftCategory::Aeroplane, &[e]).is_current());
-    }
-
-    #[test]
-    fn a_dme_or_gnss_arrival_is_an_operation_in_the_category() {
-        let e = entry(arrivals(1, aeroplane("a", date!(2024 - 08 - 20))));
-        assert!(in_category(AircraftCategory::Aeroplane, &[e]).is_current());
     }
 
     #[test]
