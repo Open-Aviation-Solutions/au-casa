@@ -307,14 +307,15 @@ impl LicensingAuthority for Casa {
     /// 61.1220(3)(a) and 61.1305(3)(a)). CASA's glossary has it "the number
     /// given to a pilot or engineer by CASA which appears on their
     /// licence", and its page on individual ARNs has a person apply for one
-    /// in myCASA, and receive it by email, before holding any licence (a
-    /// student pilot has one, reg 61.113(1)(a)); the help says both (au-casa#152).
+    /// in myCASA, and receive it by email, before holding any licence: a
+    /// student pilot may fly solo only if they have an ARN (reg
+    /// 61.113(1)(a)), so the help says both (au-casa#152). Where an existing
+    /// ARN can be looked up is not on either page, so the help does not say.
     fn reference_number(&self) -> Option<ReferenceNumberTerm> {
         Some(ReferenceNumberTerm {
             label: "ARN".to_string(),
             help: "Your aviation reference number is printed on your CASA licence. If you \
-                   have no licence yet, or can't find it, apply for one in myCASA on \
-                   CASA's website, and CASA emails it to you."
+                   don't have an ARN yet, apply for one in myCASA, and CASA emails it to you."
                 .to_string(),
         })
     }

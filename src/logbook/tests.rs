@@ -2214,9 +2214,9 @@ fn examiner_time_is_asked_of_the_holder_of_a_flight_examiner_rating(
 fn casa_names_the_reference_number_the_arn() {
     let term = Casa::new().reference_number().expect("CASA has one");
     assert_eq!(term.label, "ARN");
-    assert!(
-        term.help.contains("no licence yet") && term.help.contains("myCASA"),
-        "{}",
-        term.help
+    assert_eq!(
+        term.help,
+        "Your aviation reference number is printed on your CASA licence. If you \
+         don't have an ARN yet, apply for one in myCASA, and CASA emails it to you."
     );
 }
