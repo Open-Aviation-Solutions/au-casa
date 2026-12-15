@@ -616,8 +616,10 @@ mod tests {
                     for characteristics in [BTreeSet::new(), every_characteristic.clone()] {
                         let description = AircraftDescription::new(airframe, engines, engine_type);
                         let classification = casa.classify(&description, &characteristics).unwrap();
-                        for required in classification.requires {
-                            assert!(listed.contains(&required), "{required:?}");
+                        for requirement in classification.requires {
+                            for required in requirement.any_of {
+                                assert!(listed.contains(&required), "{required:?}");
+                            }
                         }
                     }
                 }

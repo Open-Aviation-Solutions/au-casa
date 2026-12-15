@@ -96,7 +96,8 @@ answers one such question:
   does not change when its wording does. `Casa` says which entries count (`counts`: a session
   only in an approved flight simulation training device, reg 61.010), what
   an aircraft counts as and requires (`classify`: its class's aircraft
-  class rating and its design feature endorsements, each term with a
+  class rating and its design feature endorsements, each a
+  `RatingRequirement` met by holding any one of its terms, each term with a
   stable id; see "Term ids" below), the ratings and endorsements it issues
   (`ratings_and_endorsements`, in `logbook::ratings_and_endorsements`: the
   class ratings, the design feature endorsements, the instrument rating and
@@ -447,7 +448,7 @@ to the trait.
   groups a flight's entries, asserts the same result for both orders.
 
 `icao-shared-kernel`, logbook-shared-kernel and aircraft-type-descriptions
-are taken by a caret range (`^0.8`, `^0.18.0` and `^0.1.0`), not pinned exactly
+are taken by a caret range (`^0.8`, `^0.19.0` and `^0.1.0`), not pinned exactly
 (au-casa#24): sibling country crates (nz-caa and the like) depend on them
 too, and a consumer such as a logbook imports several at once. Exact pins on
 different patches cannot be resolved together; with caret ranges Cargo builds
