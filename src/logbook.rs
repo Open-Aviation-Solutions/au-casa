@@ -56,7 +56,7 @@ use logbook_shared_kernel::{
     AuthoritySpecificInformation, AuthorityTotal, Classification, Condition, CurrencyResult,
     DateRange, Entry, EntryField, Grant, HeldMedical, LicenceProblem, LicenceTitleId,
     LicenceTitleTerm, LicensingAuthority, Logbook, MedicalCaution, MedicalTerm, MigrationRefused,
-    Privilege, PrivilegeId, Problem, ProblemAt, ProblemKind, Questions, Record,
+    Privilege, PrivilegeId, Problem, ProblemAt, ProblemKind, Questions, RatingRequirement, Record,
     ReferenceNumberTerm, Requirement, RequirementId, Subject, Term, TermId,
 };
 use time::Date;
@@ -164,6 +164,8 @@ impl LicensingAuthority for Casa {
     /// with a stable id, and each required is one of
     /// [`ratings_and_endorsements`](LicensingAuthority::ratings_and_endorsements),
     /// under the same id. A class rating's id is its own, not its class's.
+    /// Each requirement is a [`RatingRequirement`], met by holding any one of
+    /// its terms.
     ///
     /// A multi-engine aeroplane with centre-line thrust recorded is in the
     /// single-engine class (reg 61.020(2)(a)). The caller passes the
@@ -192,6 +194,7 @@ impl LicensingAuthority for Casa {
                     .into_iter()
                     .map(design_feature_endorsement),
             )
+            .map(|term| RatingRequirement { any_of: vec![term] })
             .collect();
         let cautions = lacks_water_alighting_gear(*aircraft, characteristics)
             .then(|| {

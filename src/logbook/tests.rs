@@ -113,6 +113,16 @@ fn classified(
             &characteristics.iter().copied().collect::<BTreeSet<_>>(),
         )
         .unwrap();
+    // Each requirement is met by one term, for now: any one of several is
+    // for a class rating of a single-engine aeroplane (reg 61.375(4)).
+    let requires = classification
+        .requires
+        .into_iter()
+        .map(|requirement| {
+            assert_eq!(requirement.any_of.len(), 1, "{requirement:?}");
+            requirement.any_of.into_iter().next().unwrap()
+        })
+        .collect();
     let terms = |terms: Vec<logbook_shared_kernel::Term>| {
         terms
             .into_iter()
@@ -121,7 +131,7 @@ fn classified(
     };
     (
         terms(classification.counts_as),
-        terms(classification.requires),
+        terms(requires),
         classification.cautions,
     )
 }

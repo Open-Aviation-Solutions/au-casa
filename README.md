@@ -170,7 +170,12 @@ fn main() {
         ["aeroplane", "single-engine-aeroplane"]
     );
     assert_eq!(
-        ids(&classification.requires),
+        classification
+            .requires
+            .iter()
+            .flat_map(|requirement| requirement.any_of.iter())
+            .map(|t| t.id.as_str().to_owned())
+            .collect::<Vec<_>>(),
         ["single-engine-aeroplane-class-rating", "tailwheel-undercarriage"]
     );
 
