@@ -98,7 +98,10 @@ answers one such question:
   an aircraft counts as and requires (`classify`: its class's aircraft
   class rating and its design feature endorsements, each a
   `RatingRequirement` met by holding any one of its terms, each term with a
-  stable id; see "Term ids" below), the ratings and endorsements it issues
+  stable id; a single-engine aeroplane's class rating requirement is met by
+  either aeroplane class rating, the single-engine one named first (reg
+  61.375(4)), and a type-rated aircraft still requires its class rating until
+  #101 (reg 61.375(5)); see "Term ids" below), the ratings and endorsements it issues
   (`ratings_and_endorsements`, in `logbook::ratings_and_endorsements`: the
   class ratings, the design feature endorsements, the instrument rating and
   its instrument endorsements (table 61.890), the private instrument

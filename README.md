@@ -169,14 +169,15 @@ fn main() {
         ids(&classification.counts_as),
         ["aeroplane", "single-engine-aeroplane"]
     );
+    // Each requirement is met by holding any one of its terms: either
+    // aeroplane class rating meets the single-engine class's (reg 61.375(4)).
+    let requires: Vec<_> = classification.requires.iter().map(|r| ids(&r.any_of)).collect();
     assert_eq!(
-        classification
-            .requires
-            .iter()
-            .flat_map(|requirement| requirement.any_of.iter())
-            .map(|t| t.id.as_str().to_owned())
-            .collect::<Vec<_>>(),
-        ["single-engine-aeroplane-class-rating", "tailwheel-undercarriage"]
+        requires,
+        [
+            vec!["single-engine-aeroplane-class-rating", "multi-engine-aeroplane-class-rating"],
+            vec!["tailwheel-undercarriage"],
+        ]
     );
 
     let title = LicenceTitle::Private(PrivateOrCommercialCategory::Aeroplane);
