@@ -61,7 +61,7 @@ use logbook_shared_kernel::{
 };
 use time::Date;
 
-use ratings_and_endorsements::{class_rating, design_feature_endorsement};
+use ratings_and_endorsements::{class_rating_requirement, design_feature_endorsement};
 
 use crate::aircraft::{
     classify, design_features, lacks_water_alighting_gear, AircraftCategory, AircraftClassRating,
@@ -164,7 +164,9 @@ impl LicensingAuthority for Casa {
     /// with a stable id, and each required is one of
     /// [`ratings_and_endorsements`](LicensingAuthority::ratings_and_endorsements),
     /// under the same id. A class rating's id is its own, not its class's.
-    /// Each requirement is a [`RatingRequirement`], met by holding any one of
+    /// A single-engine aeroplane's class rating requirement is met by either
+    /// aeroplane class rating, the single-engine one named first (reg
+    /// 61.375(4)); every other requirement has the one term. Each requirement is a [`RatingRequirement`], met by holding any one of
     /// its terms.
     ///
     /// A multi-engine aeroplane with centre-line thrust recorded is in the
@@ -187,14 +189,14 @@ impl LicensingAuthority for Casa {
         // TODO(#101): type ratings are not required yet, so a multi-engine
         // helicopter or gyroplane, which has no class, requires no rating.
         let requires = class
-            .map(class_rating)
+            .map(class_rating_requirement)
             .into_iter()
             .chain(
                 design_features(category, *aircraft, characteristics)
                     .into_iter()
-                    .map(design_feature_endorsement),
+                    .map(design_feature_endorsement)
+                    .map(|term| RatingRequirement { any_of: vec![term] }),
             )
-            .map(|term| RatingRequirement { any_of: vec![term] })
             .collect();
         let cautions = lacks_water_alighting_gear(*aircraft, characteristics)
             .then(|| {

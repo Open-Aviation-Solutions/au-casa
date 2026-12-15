@@ -100,29 +100,20 @@ fn another_authoritys_information_does_not_make_a_session_count() {
 type Terms = Vec<(String, String)>;
 
 /// What an aircraft of this description and these characteristics counts as
-/// and requires, each `(id, name)`, and its cautions.
+/// and requires, each `(id, name)` (a requirement is the terms any one of
+/// which meets it), and its cautions.
 fn classified(
     airframe: AirframeKind,
     engines: u8,
     engine_type: EngineType,
     characteristics: &[AircraftCharacteristic],
-) -> (Terms, Terms, Vec<String>) {
+) -> (Terms, Vec<Terms>, Vec<String>) {
     let classification = Casa::new()
         .classify(
             &AircraftDescription::new(airframe, engines, engine_type),
             &characteristics.iter().copied().collect::<BTreeSet<_>>(),
         )
         .unwrap();
-    // Each requirement is met by one term, for now: any one of several is
-    // for a class rating of a single-engine aeroplane (reg 61.375(4)).
-    let requires = classification
-        .requires
-        .into_iter()
-        .map(|requirement| {
-            assert_eq!(requirement.any_of.len(), 1, "{requirement:?}");
-            requirement.any_of.into_iter().next().unwrap()
-        })
-        .collect();
     let terms = |terms: Vec<logbook_shared_kernel::Term>| {
         terms
             .into_iter()
@@ -131,7 +122,11 @@ fn classified(
     };
     (
         terms(classification.counts_as),
-        terms(requires),
+        classification
+            .requires
+            .into_iter()
+            .map(|requirement| terms(requirement.any_of))
+            .collect(),
         classification.cautions,
     )
 }
@@ -162,35 +157,44 @@ fn a_type_counts_as_its_category_and_class(
 
 /// The class's aircraft class rating (reg 61.735), under an id of its own,
 /// is required; an aircraft with no class requires none. Type ratings are not
-/// required yet (#101).
+/// required yet (#101). Either aeroplane class rating meets the requirement
+/// for a single-engine aeroplane, the single-engine one named first (reg
+/// 61.375(4)); no other class has an alternative.
 #[rstest]
-#[case(AirframeKind::LandPlane, 1, Some(("single-engine-aeroplane-class-rating", "single-engine aeroplane class rating")))]
-#[case(AirframeKind::LandPlane, 2, Some(("multi-engine-aeroplane-class-rating", "multi-engine aeroplane class rating")))]
-#[case(AirframeKind::Helicopter, 1, Some(("single-engine-helicopter-class-rating", "single-engine helicopter class rating")))]
-#[case(AirframeKind::Helicopter, 2, None)]
-#[case(AirframeKind::Gyrocopter, 1, Some(("single-engine-gyroplane-class-rating", "single-engine gyroplane class rating")))]
-#[case(AirframeKind::Gyrocopter, 2, None)]
-#[case(AirframeKind::TiltRotor, 2, Some(("powered-lift-aircraft-class-rating", "powered-lift aircraft class rating")))]
-#[case(AirframeKind::Airship, 2, Some(("airship-class-rating", "airship class rating")))]
-#[case(AirframeKind::Glider, 0, None)]
+#[case(AirframeKind::LandPlane, 1, &[("single-engine-aeroplane-class-rating", "single-engine aeroplane class rating"), ("multi-engine-aeroplane-class-rating", "multi-engine aeroplane class rating")])]
+#[case(AirframeKind::LandPlane, 2, &[("multi-engine-aeroplane-class-rating", "multi-engine aeroplane class rating")])]
+#[case(AirframeKind::Helicopter, 1, &[("single-engine-helicopter-class-rating", "single-engine helicopter class rating")])]
+#[case(AirframeKind::Helicopter, 2, &[])]
+#[case(AirframeKind::Gyrocopter, 1, &[("single-engine-gyroplane-class-rating", "single-engine gyroplane class rating")])]
+#[case(AirframeKind::Gyrocopter, 2, &[])]
+#[case(AirframeKind::TiltRotor, 2, &[("powered-lift-aircraft-class-rating", "powered-lift aircraft class rating")])]
+#[case(AirframeKind::Airship, 2, &[("airship-class-rating", "airship class rating")])]
+#[case(AirframeKind::Glider, 0, &[])]
 fn a_type_requires_its_class_rating(
     #[case] airframe: AirframeKind,
     #[case] engines: u8,
-    #[case] class_rating: Option<(&str, &str)>,
+    #[case] class_rating: &[(&str, &str)],
 ) {
     let (_, requires, _) = classified(airframe, engines, EngineType::Piston, &[]);
-    let expected: Terms = class_rating
+    let expected: Vec<Terms> = Some(class_rating)
+        .filter(|terms| !terms.is_empty())
+        .map(|terms| {
+            terms
+                .iter()
+                .map(|&(id, name)| (id.to_owned(), name.to_owned()))
+                .collect()
+        })
         .into_iter()
-        .map(|(id, name)| (id.to_owned(), name.to_owned()))
         .collect();
     assert_eq!(requires, expected);
 }
 
 /// The ids of the design feature endorsements among what is required: all
 /// but the class rating.
-fn design_feature_ids(required: &Terms) -> Vec<&str> {
+fn design_feature_ids(required: &[Terms]) -> Vec<&str> {
     required
         .iter()
+        .flatten()
         .map(|(id, _)| id.as_str())
         .filter(|id| !id.ends_with("-class-rating"))
         .collect()
@@ -338,7 +342,7 @@ fn a_design_feature_is_named_as_the_regulation_words_it() {
         &[AircraftCharacteristic::ManualPropellerPitchControl],
     );
     assert_eq!(
-        required[1].1,
+        required[1][0].1,
         "manual propeller pitch control (piston engine)"
     );
 }
@@ -402,12 +406,20 @@ fn a_centre_line_thrust_aeroplane_counts_as_single_engine() {
         &[AircraftCharacteristic::MultiEngineCentreLineThrust],
     );
     assert_eq!(counts_as[1].0, "single-engine-aeroplane");
-    let ids: Vec<_> = required.iter().map(|(id, _)| id.as_str()).collect();
+    // The class rating requirement is the single-engine class's, met by
+    // either aeroplane class rating (reg 61.375(4)).
+    let ids: Vec<Vec<_>> = required
+        .iter()
+        .map(|terms| terms.iter().map(|(id, _)| id.as_str()).collect())
+        .collect();
     assert_eq!(
         ids,
         [
-            "single-engine-aeroplane-class-rating",
-            "multi-engine-centre-line-thrust"
+            vec![
+                "single-engine-aeroplane-class-rating",
+                "multi-engine-aeroplane-class-rating"
+            ],
+            vec!["multi-engine-centre-line-thrust"]
         ]
     );
 }

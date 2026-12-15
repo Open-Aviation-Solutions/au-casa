@@ -25,7 +25,7 @@
 use std::collections::BTreeSet;
 
 use logbook_shared_kernel::{
-    LicenceProblem, LicenceProblemAt, LicenceTitleId, ProblemKind, Term, TermId,
+    LicenceProblem, LicenceProblemAt, LicenceTitleId, ProblemKind, RatingRequirement, Term, TermId,
 };
 
 use super::currency::left_out_until;
@@ -67,6 +67,25 @@ pub(crate) fn class_rating(class: AircraftClassRating) -> Term {
         class_rating_id(class),
         format!("{} class rating", class_name(class)),
     )
+}
+
+/// What a class's aircraft class rating requirement is met by. For an
+/// aeroplane in the single-engine aeroplane class, either aeroplane class
+/// rating is an appropriate one (reg 61.375(4)), the single-engine one
+/// named first; for any other class, its own class rating (reg 61.375(3)).
+///
+/// TODO(#101): reg 61.375(5)'s aircraft, which require a type rating
+/// instead, are not told apart yet, so a type-rated aircraft still requires
+/// its class rating.
+pub(crate) fn class_rating_requirement(class: AircraftClassRating) -> RatingRequirement {
+    let any_of = match class {
+        AircraftClassRating::SingleEngineAeroplane => vec![
+            class_rating(AircraftClassRating::SingleEngineAeroplane),
+            class_rating(AircraftClassRating::MultiEngineAeroplane),
+        ],
+        other => vec![class_rating(other)],
+    };
+    RatingRequirement { any_of }
 }
 
 /// A class rating's stable id, which a host may keep: its class's id
