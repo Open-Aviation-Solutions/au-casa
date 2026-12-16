@@ -239,6 +239,19 @@ keep it). A migration is not a reader: it is offered on the kernel's types
 (see "Releasing"). Where a host needs something else the trait lacks, add it
 to the trait.
 
+**The `logbook` feature (Open-Aviation-Solutions/pilot-training#5).** Everything
+that names logbook-shared-kernel's types is built only with the `logbook`
+Cargo feature, which is on by default, and the dependency on that kernel is
+optional with it: the `logbook` module and `Casa`, and `aircraft`'s Layer B
+(`classify`, the design features and the water alighting gear caution),
+which takes the kernel's `AircraftCharacteristic`. Without it
+(`default-features = false`) the crate has `AircraftCategory`,
+`AircraftClassRating`, `fstd` and `licence`, and builds no logbook kernel,
+for an app that keeps no logbook (pilot-training, whose ADR 0001 asks it).
+The logbook takes the default. Code added outside `logbook` that names the kernel goes behind
+the feature too; `make lint` and `make test` run with and without it, so a
+build without it that no longer compiles fails `make check`.
+
 ## Currency checks
 
 - **One module for each regulation**, an `EntryAccumulator` and
@@ -800,8 +813,8 @@ which they move to on purpose.
 ## Commands
 
 ```sh
-make test           # cargo test
-make lint           # cargo clippy -- -D warnings
+make test           # cargo test, with and without the logbook feature
+make lint           # cargo clippy -- -D warnings, with and without it
 make fmt            # cargo fmt
 make license-add    # add the MPL notice where a tracked file has none
 make license-check  # addlicense -check over the tracked files

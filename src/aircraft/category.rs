@@ -9,6 +9,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+#[cfg(feature = "logbook")]
 use super::design_feature::DesignFeature;
 
 /// A category of aircraft for Part 61 purposes.
@@ -42,6 +43,7 @@ pub enum AircraftCategory {
     RegisteredSailplane,
 }
 
+#[cfg(feature = "logbook")]
 impl AircraftCategory {
     /// The design features that require an endorsement for this category,
     /// in reg 61.755's order.

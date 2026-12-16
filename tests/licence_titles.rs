@@ -5,6 +5,8 @@
 //! The titles of licence CASA issues, and its minimum ages, through
 //! logbook-shared-kernel's `LicensingAuthority`.
 
+#![cfg(feature = "logbook")]
+
 use std::collections::BTreeSet;
 
 use au_casa::logbook::Casa;
