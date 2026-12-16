@@ -22,18 +22,28 @@
 //!   logbook-shared-kernel's `LicensingAuthority`). CASA's information on an
 //!   entry and on an assessment is read only inside the crate: a host reads
 //!   it through that trait.
+//!
+//! The `logbook` feature, on by default, builds [`logbook`] and
+//! [`classify`], which name logbook-shared-kernel's types, and so the
+//! dependency on that kernel. Without it (`default-features = false`) the
+//! crate has the rest: the aircraft categories and class ratings, [`fstd`]
+//! and [`licence`].
 
 pub mod aircraft;
 pub mod fstd;
 pub mod licence;
+#[cfg(feature = "logbook")]
 pub mod logbook;
 
-pub use aircraft::{classify, AircraftCategory, AircraftClassRating};
+#[cfg(feature = "logbook")]
+pub use aircraft::classify;
+pub use aircraft::{AircraftCategory, AircraftClassRating};
 pub use fstd::{counts_for_part61, FstdRecognition, RecognisedForeignState};
 pub use licence::{part61_term, FlightCrewLicence, IssuedNationalTitle, NationalTitle, Part61Term};
+#[cfg(feature = "logbook")]
 pub use logbook::Casa;
 
-// Compiles and runs the README's examples with the doc tests.
-#[cfg(doctest)]
+// Compiles and runs the README's examples with the doc tests. They use `Casa`.
+#[cfg(all(doctest, feature = "logbook"))]
 #[doc = include_str!("../README.md")]
 struct ReadmeDoctests;

@@ -140,6 +140,17 @@ icao-shared-kernel = "0.7"
 logbook-shared-kernel = "0.13.1"
 ```
 
+The `logbook` feature, on by default, builds `Casa` and `classify`, which
+name logbook-shared-kernel's types, and so the dependency on that kernel. An
+app that keeps no logbook can turn it off, keeping the aircraft categories and
+class ratings, the simulator recognition and the titles of licence, and build
+no logbook kernel:
+
+```toml
+[dependencies]
+au-casa = { version = "0.20.1", default-features = false }
+```
+
 The aircraft description types (`AircraftDescription`, `AirframeKind`,
 `EngineType`, `Confidence`) are aircraft-type-descriptions' own, and
 au-casa does not re-export them: name them from that crate, taken by a caret

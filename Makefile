@@ -29,11 +29,15 @@ dev: build ## Start the development environment (builds the crate)
 build: ## Compile the crate
 	cargo build
 
-test: ## Run the test suite
+# Each runs twice: with the default features, and without the `logbook`
+# feature, as an app that keeps no logbook builds the crate.
+test: ## Run the test suite, with and without the logbook feature
 	cargo test
+	cargo test --no-default-features
 
-lint: ## Lint with clippy, treating warnings as errors
+lint: ## Lint with clippy, treating warnings as errors, with and without the logbook feature
 	cargo clippy --all-targets -- -D warnings
+	cargo clippy --all-targets --no-default-features -- -D warnings
 
 fmt: ## Format the code
 	cargo fmt

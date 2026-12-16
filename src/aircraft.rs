@@ -27,6 +27,10 @@
 //! identity, an `aircraft_id`, or a lifecycle: the characteristics are
 //! recorded by whichever consumer owns the aircraft or the session and passed in.
 //!
+//! Layer B takes logbook-shared-kernel's characteristics, so it is built
+//! only with the `logbook` feature (on by default); without it, this module
+//! has the categories and class ratings alone.
+//!
 //! The design features are not exported: a host has them through `Casa`.
 //!
 //! ```compile_fail
@@ -35,15 +39,20 @@
 
 pub mod category;
 pub mod class_rating;
+#[cfg(feature = "logbook")]
 mod design_feature;
 
 pub use category::AircraftCategory;
 pub use class_rating::AircraftClassRating;
+#[cfg(feature = "logbook")]
 pub(crate) use design_feature::DesignFeature;
 
+#[cfg(feature = "logbook")]
 use std::collections::BTreeSet;
 
+#[cfg(feature = "logbook")]
 use aircraft_type_descriptions::{AircraftDescription, AirframeKind};
+#[cfg(feature = "logbook")]
 use logbook_shared_kernel::AircraftCharacteristic;
 
 /// Layer B: the category (reg 61.015, or reg 61.007(2) for a registered
@@ -55,6 +64,7 @@ use logbook_shared_kernel::AircraftCharacteristic;
 /// it: reg 61.020(2)(a) puts a multi-engine centre-line thrust aeroplane in
 /// the single-engine class. Its other characteristics do not change the
 /// class.
+#[cfg(feature = "logbook")]
 pub fn classify(
     description: AircraftDescription,
     characteristics: &BTreeSet<AircraftCharacteristic>,
@@ -95,6 +105,7 @@ pub fn classify(
 /// in the regulation's order for its category. Gas turbine engine is read
 /// from the description's engine type; every other is recorded, and a
 /// characteristic the category's list does not have requires nothing.
+#[cfg(feature = "logbook")]
 pub(crate) fn design_features(
     category: AircraftCategory,
     description: AircraftDescription,
@@ -113,6 +124,7 @@ pub(crate) fn design_features(
 /// neither float alighting gear nor a floating hull recorded. Its
 /// description cannot say which it has, so nothing is required for either
 /// until one is recorded.
+#[cfg(feature = "logbook")]
 pub(crate) fn lacks_water_alighting_gear(
     description: AircraftDescription,
     characteristics: &BTreeSet<AircraftCharacteristic>,

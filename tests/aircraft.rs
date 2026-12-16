@@ -7,6 +7,8 @@
 //! recorded for the airframe. What an aircraft requires (reg 61.755) is
 //! `Casa::classify`'s, and is tested with it.
 
+#![cfg(feature = "logbook")]
+
 use std::collections::BTreeSet;
 
 use aircraft_type_descriptions::{AircraftDescription, AirframeKind, EngineType};
