@@ -28,12 +28,21 @@
 //! dependency on that kernel. Without it (`default-features = false`) the
 //! crate has the rest: the aircraft categories and class ratings, [`fstd`]
 //! and [`licence`].
+//!
+//! The `training` feature, off by default, builds `training`: CASA's rules
+//! for competency-based training (`training::Casa`, through
+//! training-shared-kernel's `TrainingAuthority`), over the units of
+//! competency and sample syllabuses of au-casa-competency-standards, and so
+//! the dependencies on both. It is independent of `logbook`: the training app
+//! takes `default-features = false, features = ["training"]`.
 
 pub mod aircraft;
 pub mod fstd;
 pub mod licence;
 #[cfg(feature = "logbook")]
 pub mod logbook;
+#[cfg(feature = "training")]
+pub mod training;
 
 #[cfg(feature = "logbook")]
 pub use aircraft::classify;
@@ -42,6 +51,13 @@ pub use fstd::{counts_for_part61, FstdRecognition, RecognisedForeignState};
 pub use licence::{part61_term, FlightCrewLicence, IssuedNationalTitle, NationalTitle, Part61Term};
 #[cfg(feature = "logbook")]
 pub use logbook::Casa;
+
+/// `AU-CASA`, CASA's identity as an authority, to the logbook and to the
+/// training app alike.
+#[cfg(any(feature = "logbook", feature = "training"))]
+pub(crate) fn casa() -> icao_shared_kernel::AuthorityId {
+    icao_shared_kernel::AuthorityId::new("AU", "CASA").expect("AU is a State and CASA is not empty")
+}
 
 // Compiles and runs the README's examples with the doc tests. They use `Casa`.
 #[cfg(all(doctest, feature = "logbook"))]
