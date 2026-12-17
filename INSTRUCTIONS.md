@@ -218,6 +218,30 @@ answers one such question:
   (`read_to_save`), which is how `problems_for` reads what it is given. A `null` answer is no answer, as an
   absent key is. The currency checks are in `logbook::currency`, which
   also lists the requirements and runs them; see "Currency checks" below.
+- `training` (au-casa#170, behind the `training` feature): CASA's rules for
+  competency-based training, as `training::Casa`, which implements
+  training-shared-kernel's `TrainingAuthority` for `AU-CASA` (pilot-training's
+  ADR 0002) over au-casa-competency-standards' data, read at the source
+  version asked for. au-casa holds no copy of the data's words: the units of
+  competency, the sample syllabuses' lessons, and each syllabus's grading
+  scale with which level is its final competency standard are the data
+  crate's (ADR 0002, "The grading scale is the course's"). What au-casa adds
+  is its reading of them: the competency model's levels, "unit of
+  competency" and "element" (MOS 8.5), a unit's range of variables as its
+  conditions and its underpinning knowledge as its knowledge, an element's
+  lead-in as its description; each sample syllabus's course id (see "Term
+  ids"); a lesson's id, its number in the syllabus (`5` for Stalling, the
+  owner, on au-casa#170), solo when every criterion it plans is marked `S`
+  and dual otherwise, one that plans nothing included (the RPL(A)'s lesson
+  12, which has dual hours only); and AC 61-09's assessment types (1.2, 2.3),
+  formative, diagnostic and summative, in 2.3's order. A source of the other
+  kind is refused as `WrongKind`, and one the data crate does not have, or a
+  syllabus with no course id here, as `Unknown`. A test holds every packaged
+  syllabus to the kernel's models, as `courses` panics on a lesson that mixes
+  `S` with standards, which the kernel's lesson cannot hold.
+  `final_standard_met_on_two_flights` is not yet implemented: it gives an
+  empty map whatever the records (the owner, on au-casa#170; counting the
+  flights of AC 61-09 2.3.4 is au-casa#172).
 
 **The information's readers are crate-private (au-casa#68).** `logbook`
 exports only `Casa`; the migration of stored information is
@@ -251,6 +275,15 @@ for an app that keeps no logbook (pilot-training, whose ADR 0001 asks it).
 The logbook takes the default. Code added outside `logbook` that names the kernel goes behind
 the feature too; `make lint` and `make test` run with and without it, so a
 build without it that no longer compiles fails `make check`.
+
+**The `training` feature (au-casa#170).** The `training` module, and the
+dependencies on training-shared-kernel and au-casa-competency-standards, are
+built only with the `training` Cargo feature, which is off by default and
+independent of `logbook`: the logbook builds as before, and the training app
+takes `default-features = false, features = ["training"]`. Both are taken by
+a caret range (`^0.1.0`), as the logbook's kernels are (see below). `make
+lint` and `make test` run with the default features, with neither, with
+`training` alone and with both.
 
 ## Currency checks
 
@@ -643,6 +676,18 @@ holds the first two to the stored names):
   added, as a host shows it among the approach types). A host
   stores it on an entry's approach, so it does not change.
 
+The training kernel's ids (`training`) are kept by a host as well, in every
+enrolment and training record:
+
+- An assessment type's is its name in AC 61-09 1.2 in lower case joined by
+  `-` (`formative-assessment`, `diagnostic-assessment`,
+  `summative-assessment`).
+- A sample syllabus's course's is kept by hand in `training::COURSE_IDS`,
+  one row for each syllabus version: CASA's sample, version-free, and the
+  same across the sample's versions (`casa-sample-rpl-a-part-141`, the owner,
+  on au-casa#170). A school's own courses are to come from its data
+  repository, under ids it chooses.
+
 ## Reading Part 61 for licences and category ratings
 
 Division 61.L.2 does not list which aircraft category ratings each licence can
@@ -820,8 +865,8 @@ which they move to on purpose.
 ## Commands
 
 ```sh
-make test           # cargo test, with and without the logbook feature
-make lint           # cargo clippy -- -D warnings, with and without it
+make test           # cargo test, with and without the logbook and training features
+make lint           # cargo clippy -- -D warnings, with and without them
 make fmt            # cargo fmt
 make license-add    # add the MPL notice where a tracked file has none
 make license-check  # addlicense -check over the tracked files

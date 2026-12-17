@@ -79,10 +79,7 @@ impl Casa {
     }
 }
 
-/// `AU-CASA`.
-pub(crate) fn casa() -> AuthorityId {
-    AuthorityId::new("AU", "CASA").expect("AU is a State and CASA is not empty")
-}
+pub(crate) use crate::casa;
 
 /// CASA's information on an entry, read as it is stored, without the
 /// answers to questions that do not apply to the entry, so that no check

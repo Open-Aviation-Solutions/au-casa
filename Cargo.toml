@@ -23,12 +23,20 @@ path = "src/lib.rs"
 # with `default-features = false`, and does not build that kernel.
 default = ["logbook"]
 logbook = ["dep:logbook-shared-kernel"]
+# The `training` module, CASA's training rules through training-shared-kernel's
+# `TrainingAuthority`, over the competency standards of
+# au-casa-competency-standards, and so the dependencies on both (and time's
+# parsing, for the day a source was read). Off by default: the training app
+# (pilot-training) turns it on.
+training = ["dep:training-shared-kernel", "dep:au-casa-competency-standards", "time/parsing"]
 
 [dependencies]
 # By caret range, not pinned exactly, so that one copy of each is built with
 # sibling country crates; see INSTRUCTIONS.md ("Purpose and scope").
 icao-shared-kernel = "^0.9"
 logbook-shared-kernel = { version = "^0.20.0", optional = true }
+training-shared-kernel = { version = "^0.1.0", optional = true }
+au-casa-competency-standards = { version = "^0.1.0", optional = true }
 aircraft-type-descriptions = "^0.1.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

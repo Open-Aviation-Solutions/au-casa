@@ -32,6 +32,7 @@ name = "au-casa"
 version = "0.21.1"
 dependencies = [
  "aircraft-type-descriptions",
+ "au-casa-competency-standards",
  "icao-shared-kernel",
  "logbook-shared-kernel",
  "rstest",
@@ -39,7 +40,18 @@ dependencies = [
  "serde_json",
  "thiserror",
  "time",
+ "training-shared-kernel",
  "uuid",
+]
+
+[[package]]
+name = "au-casa-competency-standards"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "af1ccbaa5eb1e11dcd4740affced1aa238fc6194fcedf0adbb4a5235c57995f1"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -740,6 +752,17 @@ name = "toml_writer"
 version = "1.1.3+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "06bdbd8cfc056b8d2e2e85f29b56a3bdbecb527cef81eb39e3e7b98af4652770"
+
+[[package]]
+name = "training-shared-kernel"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a40c7998366f4377756dd81c2876923a3631b7b9783a87714e0b7a0549af40e8"
+dependencies = [
+ "icao-shared-kernel",
+ "time",
+ "uuid",
+]
 
 [[package]]
 name = "unicode-ident"

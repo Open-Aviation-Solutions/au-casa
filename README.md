@@ -151,6 +151,18 @@ no logbook kernel:
 au-casa = { version = "0.21.0", default-features = false }
 ```
 
+The `training` feature, off by default, builds `training::Casa`, CASA's rules
+for competency-based training through
+[training-shared-kernel](https://github.com/Open-Aviation-Solutions/training-shared-kernel)'s
+`TrainingAuthority`, over the units of competency and sample syllabuses of
+[au-casa-competency-standards](https://github.com/Open-Aviation-Solutions/au-casa-competency-standards).
+A training app that keeps no logbook takes it alone:
+
+```toml
+[dependencies]
+au-casa = { version = "0.21.0", default-features = false, features = ["training"] }
+```
+
 The aircraft description types (`AircraftDescription`, `AirframeKind`,
 `EngineType`, `Confidence`) are aircraft-type-descriptions' own, and
 au-casa does not re-export them: name them from that crate, taken by a caret
