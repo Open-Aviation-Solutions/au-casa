@@ -153,9 +153,9 @@ pub(super) fn medical_cautions(
     }
     vec![MedicalCaution::new(
         format!(
-            "Your class 2 medical certificate covers only what a private pilot licence would \
-             authorise. To exercise your {licence}'s other privileges, you need a class 1 \
-             medical certificate."
+            "To exercise your {licence}'s other privileges, you need a class 1 medical \
+             certificate. Your class 2 medical certificate covers only what a private pilot \
+             licence would authorise."
         ),
         "61.415(2)",
     )]
@@ -305,9 +305,9 @@ mod tests {
         assert_eq!(
             texts(cautions.clone()),
             [format!(
-                "Your class 2 medical certificate covers only what a private pilot licence \
-                 would authorise. To exercise your {name}'s other privileges, you need a \
-                 class 1 medical certificate."
+                "To exercise your {name}'s other privileges, you need a class 1 medical \
+                 certificate. Your class 2 medical certificate covers only what a private \
+                 pilot licence would authorise."
             )]
         );
         assert_eq!(cautions[0].regulation, "61.415(2)");

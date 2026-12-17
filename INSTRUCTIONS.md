@@ -552,14 +552,16 @@ for a commercial or air transport pilot licence holder in an activity a
 private pilot licence would authorise (reg 61.415(2)). So `medical_cautions`
 (logbook-shared-kernel 0.18, `logbook::medicals`) gives one caution, in
 CASA's words, when the titles held (any category rating, the gyroplane's included) include a commercial or air transport
-pilot licence's and a class 2 is in force on `on` with no class 1: "Your class
-2 medical certificate covers only what a private pilot licence would authorise.
-To exercise your CPL's other privileges, you need a class 1 medical
-certificate.", naming "ATPL" when both licences are held. The text does not
+pilot licence's and a class 2 is in force on `on` with no class 1: "To exercise
+your CPL's other privileges, you need a class 1 medical certificate. Your class
+2 medical certificate covers only what a private pilot licence would
+authorise.", naming "ATPL" when both licences are held. The text does not
 cite its regulation: the caution's `regulation` field (`61.415(2)`) does, once,
-and a host shows the two together as it does a licence problem's (au-casa#173).
-A text that comes with a `regulation` field leaves that regulation out of its
-words, so that a host adds it once (a cross-reference to another regulation, as
+and a host shows the two together as it does a licence problem's, before the
+text's last full stop (au-casa#173), so the sentence the field supports, the
+class 2 one, comes last. A text that comes with a `regulation` field leaves
+that regulation out of its words and ends with the sentence that regulation
+supports, so that a host adds it once, in the right place (a cross-reference to another regulation, as
 in a requirement's description, is part of the sentence and stays). Which
 medicals count is `medical_in_force`'s rule (CASA's own, up to the printed
 expiry), applied to every medical the host passes; the date of birth is not
