@@ -238,7 +238,14 @@ answers one such question:
   kind is refused as `WrongKind`, and one the data crate does not have, or a
   syllabus with no course id here, as `Unknown`. A test holds every packaged
   syllabus to the kernel's models, as `courses` panics on a lesson that mixes
-  `S` with standards, which the kernel's lesson cannot hold.
+  `S` with standards, which the kernel's lesson cannot hold. Cargo.toml pins
+  au-casa-competency-standards exactly (`=0.1.0`), and the pin is what makes
+  those `expect`s (and the ones on the kernel's constructors and the dates)
+  safe: the tests vouch for the data being read, so a data crate update is a
+  release of au-casa, once the tests pass on it. A sample syllabus with no
+  course id is left out of `sources` and refused as `Unknown` by
+  `grading_scales` and `courses` alike; the test over every packaged
+  syllabus fails on a new one until it has a row.
   `final_standard_met_on_two_flights` is not yet implemented: it gives an
   empty map whatever the records (the owner, on au-casa#170; counting the
   flights of AC 61-09 2.3.4 is au-casa#172).

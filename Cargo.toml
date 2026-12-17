@@ -36,7 +36,7 @@ training = ["dep:training-shared-kernel", "dep:au-casa-competency-standards", "t
 icao-shared-kernel = "^0.9"
 logbook-shared-kernel = { version = "^0.20.0", optional = true }
 training-shared-kernel = { version = "^0.1.0", optional = true }
-au-casa-competency-standards = { version = "^0.1.0", optional = true }
+au-casa-competency-standards = { version = "=0.1.0", optional = true }
 aircraft-type-descriptions = "^0.1.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

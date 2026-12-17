@@ -75,9 +75,16 @@ impl TrainingAuthority for Casa {
 
     /// Every source au-casa-competency-standards was read from, as its
     /// `sources.json` lists them: a MOS compilation holds competencies, and a
-    /// sample syllabus courses.
+    /// sample syllabus courses. A sample syllabus with no course id here
+    /// (`COURSE_IDS`) is left out, as a source this version does not know.
     fn sources(&self) -> Vec<Source> {
-        standards::sources().iter().map(source).collect()
+        standards::sources()
+            .iter()
+            .filter(|found| {
+                found.kind != standards::SourceKind::SampleSyllabus || course_id(found.id).is_some()
+            })
+            .map(source)
+            .collect()
     }
 
     /// A MOS compilation's units of competency, each a group of the outer
@@ -125,7 +132,7 @@ impl TrainingAuthority for Casa {
     /// matrix's key, and its final competency standard, as the data holds
     /// them.
     fn grading_scales(&self, id: &SourceId) -> Result<Vec<GradingScale>, SourceError> {
-        let syllabus = standards::syllabus(id.as_str()).ok_or_else(|| refusal(id))?;
+        let syllabus = known_syllabus(id)?;
         Ok(vec![scale(syllabus)])
     }
 
@@ -138,11 +145,8 @@ impl TrainingAuthority for Casa {
     /// A syllabus with no course id here is not known to this version, as a
     /// source released after it is not.
     fn courses(&self, id: &SourceId) -> Result<Vec<Course>, SourceError> {
-        let syllabus = standards::syllabus(id.as_str()).ok_or_else(|| refusal(id))?;
-        let (_, course) = COURSE_IDS
-            .iter()
-            .find(|(source, _)| *source == syllabus.source)
-            .ok_or_else(|| SourceError::Unknown(id.clone()))?;
+        let syllabus = known_syllabus(id)?;
+        let course = course_id(syllabus.source).ok_or_else(|| SourceError::Unknown(id.clone()))?;
         let lessons = syllabus
             .lessons
             .iter()
@@ -157,7 +161,7 @@ impl TrainingAuthority for Casa {
             })
             .collect();
         let course = Course::new(
-            CourseId::new(*course),
+            CourseId::new(course),
             id.clone(),
             syllabus.title.to_owned(),
             syllabus.description.to_owned(),
@@ -191,6 +195,22 @@ impl TrainingAuthority for Casa {
     ) -> Result<BTreeMap<ItemId, bool>, SourceError> {
         Ok(BTreeMap::new())
     }
+}
+
+/// The course id of a sample syllabus, by its source id.
+fn course_id(source: &str) -> Option<&'static str> {
+    COURSE_IDS
+        .iter()
+        .find(|(known, _)| *known == source)
+        .map(|(_, course)| *course)
+}
+
+/// A sample syllabus the data holds and this version knows (it has a course
+/// id), so that `sources`, `grading_scales` and `courses` agree.
+fn known_syllabus(id: &SourceId) -> Result<&'static standards::Syllabus, SourceError> {
+    let syllabus = standards::syllabus(id.as_str()).ok_or_else(|| refusal(id))?;
+    course_id(syllabus.source).ok_or_else(|| SourceError::Unknown(id.clone()))?;
+    Ok(syllabus)
 }
 
 /// Why a source that holds no units, or no syllabus, was refused: it is
@@ -288,7 +308,10 @@ fn scale(syllabus: &standards::Syllabus) -> GradingScale {
 ///
 /// On a lesson that marks some criteria `S` and gives others a standard,
 /// which the kernel's lesson cannot hold. No packaged syllabus has one, and a
-/// test holds every one to that.
+/// test holds every one to that. The tests vouch for the data crate version
+/// Cargo.toml pins exactly (`=0.1.0`), and that pin is what makes this panic,
+/// and the `expect`s on the kernel's constructors and on the dates, safe: a
+/// data crate update is a release of au-casa, once these tests pass on it.
 fn planned(syllabus: &str, lesson: &standards::Lesson) -> Planned {
     let solo = !lesson.planned.is_empty() && lesson.planned.iter().all(|p| p.mark == Mark::Solo);
     if solo {

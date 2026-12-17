@@ -212,3 +212,17 @@ fn does_not_yet_count_the_flights_a_final_standard_was_met_on() {
         Ok(Default::default())
     );
 }
+
+#[test]
+fn leaves_out_and_refuses_no_syllabus_of_the_data() {
+    // A syllabus the data holds with no course id fails here, not silently:
+    // `sources` would leave it out and `courses` and `grading_scales` refuse it.
+    let casa = Casa::new();
+    let listed = casa.sources();
+    for syllabus in standards::syllabuses() {
+        let source = id(syllabus.source);
+        assert!(listed.iter().any(|s| s.id == source), "{}", syllabus.source);
+        assert!(casa.courses(&source).is_ok(), "{}", syllabus.source);
+        assert!(casa.grading_scales(&source).is_ok(), "{}", syllabus.source);
+    }
+}
