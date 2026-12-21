@@ -13,7 +13,8 @@ use logbook_shared_kernel::{
 };
 
 use super::assessment_information::{
-    LicenceLevel, CHECK_PURPOSES, CHECK_TYPE, FLIGHT_REVIEW_RATINGS, LICENCE_LEVEL, OUTCOME,
+    LicenceLevel, SoloFlightKind, CHECK_PURPOSES, CHECK_TYPE, FLIGHT_REVIEW_RATINGS, LICENCE_LEVEL,
+    OUTCOME, SOLO_FLIGHT_KIND,
 };
 use super::entry_information::{
     APPROVED_FSTD, AZIMUTH_GUIDANCE_OPERATION, COURSE_DEVIATION_INDICATOR_OPERATION,
@@ -124,11 +125,12 @@ fn for_entry() -> Questions {
         .expect("no question holds a Condition::Holds")
 }
 
-/// The questions about an assessment: the check, then its outcome or, for a
-/// flight test, its purposes, and for a flight review, the ratings it was
-/// for, each with its own outcome, since neither has an outcome of its own;
-/// then, for a flight test for an aircraft category rating, which pilot
-/// licence it was for. A flight test's purposes include each instrument
+/// The questions about an assessment: which check or assessment, then its
+/// outcome or, for a flight test, its purposes, and for a flight review, the
+/// ratings it was for, each with its own outcome, since neither has an
+/// outcome of its own; then, for a flight test for an aircraft category rating, which pilot
+/// licence it was for; and for an operator's assessment, which kind of solo
+/// flight it was for. A flight test's purposes include each instrument
 /// endorsement of table 61.890, so one test is for each it was for. Each is
 /// required where it applies, as pilot-logbook requires the
 /// check and its outcome, a flight test must have its purposes and a flight
@@ -144,16 +146,23 @@ fn for_assessment() -> Questions {
         AerialApplicationProficiencyCheck => "61.745(3A)(c)",
         InstructorProficiencyCheck => "61.745(3A)(d)",
         ExaminerProficiencyCheck => "61.745(3A)(e)",
+        DualFlightCheck => "61.010",
+        OperatorSoloFlightAssessment => "61.1225(4)(b)(ii)",
     };
     let is = |check: CheckType| Condition::Answer {
         key: CHECK_TYPE,
         is: check.as_str().into(),
     };
-    let outcomes = || {
+    // The regulations that speak of passing the checks of an outcome of
+    // their own: reg 61.745(3)'s, the dual flight check ("successfully
+    // completed") and the operator's assessment ("assessed ... as
+    // competent").
+    let passing = "61.745(3), 61.115(1)(a), 61.1225(4)(b)(ii)";
+    let outcomes = |passing| {
         vec![
-            choice(CheckOutcome::Passed.as_str(), "passed", "61.745(3)"),
-            // Reg 61.745(3) speaks only of passing; no one regulation
-            // speaks of failing every kind of check.
+            choice(CheckOutcome::Passed.as_str(), "passed", passing),
+            // They speak only of passing; no one regulation speaks of
+            // failing every kind of check.
             Choice {
                 adverse: true,
                 ..choice(CheckOutcome::Failed.as_str(), "failed", "")
@@ -163,8 +172,8 @@ fn for_assessment() -> Questions {
     let questions = vec![
         Question {
             key: CHECK_TYPE,
-            label: "Which check was it?".into(),
-            regulation: "61.745(3), (3A)",
+            label: "Which check or assessment was it?".into(),
+            regulation: "61.745(3), (3A), 61.010, 61.1225(4)(b)(ii)",
             answer: Answer::Choice(
                 CheckType::ALL
                     .map(|check| choice(check.as_str(), check.label(), regulation(check)))
@@ -176,8 +185,8 @@ fn for_assessment() -> Questions {
         Question {
             key: OUTCOME,
             label: "What was its outcome?".into(),
-            regulation: "61.745(3)",
-            answer: Answer::Choice(outcomes()),
+            regulation: passing,
+            answer: Answer::Choice(outcomes(passing)),
             // Every check but a flight test and a flight review, whose
             // purposes have outcomes.
             applies_when: Some(Condition::Any(
@@ -210,7 +219,7 @@ fn for_assessment() -> Questions {
                             .collect(),
                     })
                     .collect(),
-                each: outcomes(),
+                each: outcomes("61.745(3)"),
                 // The item's words are reg 61.010's definition of a flight
                 // test ("for the licence, rating or endorsement"); "passes"
                 // is reg 61.250's.
@@ -261,7 +270,7 @@ fn for_assessment() -> Questions {
                             .collect(),
                     })
                     .collect(),
-                each: outcomes(),
+                each: outcomes("61.745(3)"),
                 labels: ChoicesLabels {
                     item: "rating".into(),
                     answer: "Passed or failed".into(),
@@ -284,6 +293,18 @@ fn for_assessment() -> Questions {
                 kind: PurposeKind::CategoryRating.as_str(),
                 value: None,
             }),
+            required: true,
+        },
+        Question {
+            key: SOLO_FLIGHT_KIND,
+            label: "Which kind of solo flight was it for?".into(),
+            regulation: "61.1225(5)",
+            answer: Answer::Choice(
+                SoloFlightKind::ALL
+                    .map(|kind| choice(kind.as_str(), kind.label(), kind.regulation()))
+                    .into(),
+            ),
+            applies_when: Some(is(OperatorSoloFlightAssessment)),
             required: true,
         },
     ];

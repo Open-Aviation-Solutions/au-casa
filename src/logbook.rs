@@ -50,7 +50,7 @@ pub(crate) use entry_information::{EntryInformation, SupervisionRoute};
 
 use std::collections::BTreeSet;
 
-use icao_shared_kernel::MinimumAges;
+use icao_shared_kernel::{Capacity, MinimumAges};
 use logbook_shared_kernel::{
     AircraftCharacteristic, AircraftDescription, Assessment, AuthorityId,
     AuthoritySpecificInformation, AuthorityTotal, Classification, Condition, CurrencyResult,
@@ -513,7 +513,11 @@ impl LicensingAuthority for Casa {
     /// each as an approach of CASA's type, which only the pilot can add, so
     /// that the host shows it and no count is dropped without a word (the
     /// owner, on au-casa#153); and as not readable when it does not read as
-    /// its version. An assessment's of
+    /// its version. An assessment's of version 4 is restamped as version 5
+    /// (`assessment_information::migrate_from_version_4`): every answer kept,
+    /// as version 5 only adds two check types and a question for one of them;
+    /// refused as not readable when it does not read as version 4. An older
+    /// one goes through each version to it, one step after the other. One of
     /// version 3 is rewritten as version 4
     /// (`assessment_information::migrate_from_version_3`): every applicable
     /// answer kept, as version 4 only adds `licence_level` and a purpose for
@@ -531,7 +535,7 @@ impl LicensingAuthority for Casa {
     /// no class is given no ratings, for the pilot to answer. It reads the
     /// class of the real entry the assessment names, so the host must pass
     /// that entry, not a stand-in. Information of the current version (3 of
-    /// an entry, 4 of an assessment) gives `Ok(None)` on its version alone,
+    /// an entry, 5 of an assessment) gives `Ok(None)` on its version alone,
     /// without its answers read: that is not a check of them, which is
     /// `problems_for`'s. An assessment's of version 1 has no migration, so it
     /// is refused as too old. A version newer than the current is refused as
@@ -548,6 +552,9 @@ impl LicensingAuthority for Casa {
                 "the information is of version {version}, which these rules have no migration from, to version {current}"
             ))
         };
+        use assessment_information::{
+            migrate_from_version_2, migrate_from_version_3, migrate_from_version_4,
+        };
         match (information.version(), record) {
             (None, _) => Err(MigrationRefused::Unreadable(format!(
                 "the information holds no version: a JSON object with \"{}\" a whole number is expected",
@@ -558,12 +565,17 @@ impl LicensingAuthority for Casa {
             ))),
             (Some(version), Record::Assessment { .. }) if version == current => Ok(None),
             (Some(2), Record::Assessment { entry, .. }) => {
-                let version_3 = assessment_information::migrate_from_version_2(information, entry)
+                let version_3 = migrate_from_version_2(information, entry)
                     .map_err(|error| MigrationRefused::Unreadable(error.to_string()))?;
-                assessment_information::migrate_from_version_3(record, &version_3).map(Some)
+                let version_4 = migrate_from_version_3(record, &version_3)?;
+                migrate_from_version_4(&version_4).map(Some)
             }
             (Some(3), Record::Assessment { .. }) => {
-                assessment_information::migrate_from_version_3(record, information).map(Some)
+                let version_4 = migrate_from_version_3(record, information)?;
+                migrate_from_version_4(&version_4).map(Some)
+            }
+            (Some(4), Record::Assessment { .. }) => {
+                migrate_from_version_4(information).map(Some)
             }
             (Some(version), Record::Assessment { .. }) => Err(too_old(version)),
             (Some(version), Record::Entry(_)) if version == current => Ok(None),
@@ -599,6 +611,10 @@ impl LicensingAuthority for Casa {
     /// where the question applies, on the route of reg 61.095(3) for a pilot
     /// in command under supervision: "the person is not receiving flight
     /// training" (reg 61.095(3)(b)).
+    ///
+    /// And a refusal at `check_type` of a dual flight check whose entry is
+    /// not a flight of dual instruction, a session among them: it is "an
+    /// in-flight assessment by a flight instructor" (reg 61.010).
     ///
     /// And a refusal of an assessment, at the information as a whole, when
     /// the aircraft of the entry it names cannot be placed in a category
@@ -640,14 +656,37 @@ impl LicensingAuthority for Casa {
                 }
                 Ok(_) => Vec::new(),
             },
-            Record::Assessment { entry, .. } => AssessmentInformation::read_to_save(information)
-                .err()
-                .map(|error| unreadable(error.to_string()))
+            Record::Assessment { entry, .. } => {
+                match AssessmentInformation::read_to_save(information) {
+                    Err(error) => Some(unreadable(error.to_string())),
+                    Ok(answers) if answers.check_type == Some(CheckType::DualFlightCheck) => {
+                        not_dual_flight(entry)
+                    }
+                    Ok(_) => None,
+                }
                 .into_iter()
                 .chain(unclassified(entry))
-                .collect(),
+                .collect()
+            }
         }
     }
+}
+
+/// A refusal of a dual flight check whose entry is not a flight of dual
+/// instruction (reg 61.010), in words that read whether the pilot is saving
+/// the assessment or changing its entry; `None` when it is one.
+fn not_dual_flight(entry: &Entry) -> Option<Problem> {
+    let dual_flight = matches!(entry.subject(), Subject::Flight { .. })
+        && entry.capacity() == Capacity::DualInstruction;
+    (!dual_flight).then(|| Problem {
+        at: ProblemAt::Question(assessment_information::CHECK_TYPE),
+        kind: ProblemKind::Refusal,
+        text: "A dual flight check is \"an in-flight assessment by a flight instructor of the \
+               competency of a student pilot to conduct a solo training flight\", so its entry \
+               must be a flight with dual instruction as the capacity"
+            .into(),
+        regulation: "61.010",
+    })
 }
 
 /// A refusal of an assessment whose entry's aircraft cannot be placed in a
