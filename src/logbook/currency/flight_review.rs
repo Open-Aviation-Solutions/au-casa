@@ -150,8 +150,10 @@ fn cutoff(reference: Date) -> Date {
 }
 
 /// Whether a passed check of this type is taken as a completed flight
-/// review (regs 61.745(3) and (3A)). Every one is, as pilot-logbook had it;
-/// the match is exhaustive so that a type added later is decided here.
+/// review (regs 61.745(3) and (3A)). Every check those name is, as
+/// pilot-logbook had it; a dual flight check (reg 61.010) and an operator's
+/// assessment for a solo flight (reg 61.1225(4)(b)(ii)) are not among them.
+/// The match is exhaustive so that a type added later is decided here.
 fn satisfies_flight_review(check_type: CheckType) -> bool {
     match check_type {
         CheckType::FlightTest
@@ -162,6 +164,7 @@ fn satisfies_flight_review(check_type: CheckType) -> bool {
         | CheckType::AerialApplicationProficiencyCheck
         | CheckType::InstructorProficiencyCheck
         | CheckType::ExaminerProficiencyCheck => true,
+        CheckType::DualFlightCheck | CheckType::OperatorSoloFlightAssessment => false,
     }
 }
 
@@ -716,12 +719,16 @@ mod tests {
         assert!(result(Sea, &single_engine(), &[test]).is_current());
     }
 
+    /// Regs 61.745(3) and (3A) name every check but the two for a student
+    /// pilot's solo flight.
     #[test]
-    fn every_check_type_is_taken_as_a_flight_review() {
+    fn every_check_type_but_those_for_solo_flight_is_taken_as_a_flight_review() {
+        use CheckType::{DualFlightCheck, OperatorSoloFlightAssessment};
         for check_type in CheckType::ALL {
             let check = checked(ON, check_type, CheckOutcome::Passed);
-            assert!(
+            assert_eq!(
                 result(Sea, &single_engine(), &[check]).is_current(),
+                ![DualFlightCheck, OperatorSoloFlightAssessment].contains(&check_type),
                 "{check_type:?}"
             );
         }

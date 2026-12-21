@@ -87,7 +87,17 @@ answers one such question:
   which pilot licence it was for (`licence_level`, reg 61.730(3):
   `recreational`, `private`, `commercial` or `air_transport`), a question of
   its own after the purposes, required, applying through the kernel's
-  `Condition::Chosen`; the checks read an assessment without the answers to questions
+  `Condition::Chosen`; and, from version 5 (au-casa#177), two of a student
+  pilot's for solo flight, which are not among reg 61.745's checks, so
+  neither is taken as a flight review nor affects any requirement: a dual
+  flight check (`dual_flight_check`, reg 61.010), and the operator's
+  assessment of reg 61.1225(4)(b)(ii) (`operator_solo_flight_assessment`,
+  "Operator's assessment as competent to conduct a solo flight", the owner's
+  name for it, as Part 61 has only a description), each with an outcome of
+  its own, and the second with which kind of solo flight it was for
+  (`solo_flight_kind`, reg 61.1225(5): `circuit_training_flight` or
+  `flight_training_area_flight`, the other two kinds added when needed), one
+  kind to an assessment, so a student assessed for both has two; the checks read an assessment without the answers to questions
   that do not apply to it, as an entry; au-casa#60), two
   stored formats whose every key and spelling is mapped by hand, with no
   derived serde, each under a version of its own (the kernel's reserved key
@@ -209,9 +219,14 @@ answers one such question:
   what is missing (its type's description, or a session's type) and where
   to record it, worded to read whether the assessment or its entry is being
   saved: every check CASA records is evidence about an aircraft
-  category or class, whatever its kind (au-casa#99, pilot-logbook#249).
-  That one's information reads, but it is still refused at the information
-  as a whole, which is not only for information that cannot be read; and
+  category or class, whatever its kind (au-casa#99, pilot-logbook#249);
+  and a dual flight check on an entry that is not a flight of dual
+  instruction, a session among them, at `check_type`, as it is "an in-flight
+  assessment by a flight instructor" (reg 61.010; the owner, on au-casa#177),
+  where the operator's assessment, which reg 61.1225(4) does not say is made
+  in flight, is taken on any entry.
+  The unclassified aircraft's information reads, but it is still refused at
+  the information as a whole, which is not only for information that cannot be read; and
   the entry given with an assessment must be the one it names, as a
   stand-in (a session with no type, say) is refused. Stored information must carry its version
   (`read`); only information about to be saved may lack it
@@ -833,7 +848,7 @@ entry and for an assessment, and refuses by the kernel's kinds: newer than the
 current version, older than every migration kept (version 0 of an entry; any
 version before 2 of an assessment, as none is kept) and not readable
 (information with no version, that is not an object, of version 1 or 2 of an
-entry or version 2 or 3 of an assessment that does not read). Version 1 or 2
+entry or version 2, 3 or 4 of an assessment that does not read). Version 1 or 2
 of an entry is refused as needing an answer (`MigrationRefused::NeedsAnswer`)
 when it counts any DME or GNSS arrival. Version 2 or 3
 of an assessment is refused as needing an answer
@@ -841,7 +856,7 @@ of an assessment is refused as needing an answer
 include `instrument_endorsement`, which is to be replaced by a purpose for
 each instrument endorsement the test was for, or when its purposes include
 an aircraft category rating without `licence_level`. Version 3 of an
-entry or version 4 of an assessment gives `Ok(None)` on its version alone, without its answers read (`Ok(None)` is not a
+entry or version 5 of an assessment gives `Ok(None)` on its version alone, without its answers read (`Ok(None)` is not a
 check of them, which is `problems_for`'s: the owner's decision on
 logbook-shared-kernel#45).
 
@@ -880,8 +895,11 @@ apply, and the purpose `instrument_endorsement` on a check that is not a
 flight test, which are dropped; and it refuses a flight test whose purposes
 include `instrument_endorsement`, or an aircraft category rating without
 `licence_level`, as only the pilot can say which endorsements or which
-licence (the owner's decisions on au-casa#123 and au-casa#141). Version 2
-goes through version 3 to version 4, one step after the other. The refusal
+licence (the owner's decisions on au-casa#123 and au-casa#141). `assessment_information::migrate_from_version_4` (au-casa#177) only restamps
+version 4 as version 5, with every answer kept, as version 5 added two check
+types and `solo_flight_kind`, and changed what no answer means; what it added
+is refused as not readable at an older version. Versions 2 and 3 go through
+each version to version 5, one step after the other. Version 3's refusal
 is the kernel's `MigrationRefused::NeedsAnswer` (logbook-shared-kernel
 0.15.0), whose message says what to replace or add, under which key, and
 lists the spellings it takes; the pilot changes the stored information as it
