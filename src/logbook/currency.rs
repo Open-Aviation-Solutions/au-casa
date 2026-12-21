@@ -940,6 +940,7 @@ pub(super) fn currency(
 mod tests {
     use std::collections::BTreeSet;
 
+    use icao_shared_kernel::Capacity;
     use logbook_shared_kernel::{ApproachType, Assessment, DayNight, EntryParts};
     use time::macros::date;
 
@@ -1513,6 +1514,55 @@ mod tests {
                 "61.900(2)",
             ]
         );
+    }
+
+    /// A dual flight check and an operator's assessment for a solo flight,
+    /// passed or failed, change no requirement's result: with no other
+    /// assessment, and beside a flight review and an instrument proficiency
+    /// check, which a failure does not end.
+    #[test]
+    fn the_assessments_for_solo_flight_change_no_requirement() {
+        let flight = EntryParts {
+            capacity: Capacity::DualInstruction,
+            approaches: vec![approach(ApproachType::Ils)],
+            ..aeroplane("e", ON)
+        };
+        let results = |assessments| {
+            let logbook = Logbook {
+                entries: vec![entry(flight.clone())],
+                assessments,
+            };
+            currency(&Casa::new(), REFERENCE, &logbook)
+        };
+        let others = vec![
+            passed("review", CheckType::FlightReview),
+            passed("ipc", CheckType::InstrumentProficiencyCheck),
+        ];
+        for before in [Vec::new(), others] {
+            for check_type in [
+                CheckType::DualFlightCheck,
+                CheckType::OperatorSoloFlightAssessment,
+            ] {
+                for outcome in [CheckOutcome::Passed, CheckOutcome::Failed] {
+                    let mut after = before.clone();
+                    after.push(assessed(
+                        "solo",
+                        ON,
+                        "e",
+                        AssessmentInformation {
+                            check_type: Some(check_type),
+                            outcome: Some(outcome),
+                            ..AssessmentInformation::default()
+                        },
+                    ));
+                    assert_eq!(
+                        results(after),
+                        results(before.clone()),
+                        "{check_type:?} {outcome:?}"
+                    );
+                }
+            }
+        }
     }
 
     /// A lapsed single-engine review and a valid multi-engine one: the

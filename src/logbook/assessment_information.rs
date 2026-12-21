@@ -16,9 +16,9 @@ use super::ratings_and_endorsements::InstrumentEndorsement;
 use super::stored::{self, Unreadable};
 use crate::aircraft::AircraftClassRating;
 
-/// CASA's information on an assessment: what kind of check it was, and its
-/// outcome or, for a flight test, its purposes, and for a flight review, the
-/// ratings it was for, each with its own outcome.
+/// CASA's information on an assessment: what kind of check or assessment it
+/// was, and its outcome or, for a flight test, its purposes, and for a
+/// flight review, the ratings it was for, each with its own outcome.
 /// Every answer is optional here; which are asked, and which are required,
 /// is for CASA's questions.
 ///
@@ -31,7 +31,9 @@ use crate::aircraft::AircraftClassRating;
 /// stored value does not change when its wording does.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AssessmentInformation {
-    /// `check_type`: which of the checks of regs 61.745(3) and (3A) it was.
+    /// `check_type`: which check or assessment it was: one of the checks of
+    /// regs 61.745(3) and (3A), a dual flight check (reg 61.010), or the
+    /// operator's assessment of reg 61.1225(4)(b)(ii).
     pub check_type: Option<CheckType>,
     /// `outcome`: whether the pilot passed it. A flight test and a flight
     /// review have none of their own, only their purposes' outcomes: the
@@ -52,10 +54,16 @@ pub struct AssessmentInformation {
     /// category rating for an existing pilot licence (reg 61.730(3)) was
     /// for; it applies only when the purposes include a category rating.
     pub licence_level: Option<LicenceLevel>,
+    /// `solo_flight_kind`: which kind of solo flight (reg 61.1225(5)) an
+    /// operator's assessment was for; it applies to that assessment only.
+    /// Each is for one kind, with one outcome, so a student assessed for
+    /// both kinds has two.
+    pub solo_flight_kind: Option<SoloFlightKind>,
 }
 
-/// The checks that can be recorded against a flight, as regs 61.745(3) and
-/// (3A) name them.
+/// The checks and assessments that can be recorded against an entry: the
+/// checks regs 61.745(3) and (3A) name, which are taken as a flight review,
+/// and two of a student pilot's, for solo flight, which are not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CheckType {
     /// `flight_test` (reg 61.745(3)(a), (b)).
@@ -75,11 +83,23 @@ pub enum CheckType {
     InstructorProficiencyCheck,
     /// `examiner_proficiency_check` (reg 61.745(3A)(e)).
     ExaminerProficiencyCheck,
+    /// `dual_flight_check`: "an in-flight assessment by a flight instructor
+    /// of the competency of a student pilot to conduct a solo training
+    /// flight" (reg 61.010), which reg 61.115(1)(a) requires before a solo
+    /// flight. It is made in flight, with the instructor, so it is refused
+    /// on an entry that is not a flight of dual instruction.
+    DualFlightCheck,
+    /// `operator_solo_flight_assessment`: that a student pilot "has been
+    /// assessed by the Part 141 or 142 operator as competent to conduct the
+    /// solo flight" (reg 61.1225(4)(b)(ii)), before the first of its kind
+    /// ([`SoloFlightKind`]). Part 61 has no term for it, only that
+    /// description, which does not say it is made in flight.
+    OperatorSoloFlightAssessment,
 }
 
 impl CheckType {
-    /// Every check, in the order CASA's question offers them.
-    pub const ALL: [Self; 8] = [
+    /// Every check and assessment, in the order CASA's question offers them.
+    pub const ALL: [Self; 10] = [
         Self::FlightTest,
         Self::FlightReview,
         Self::OperatorProficiencyCheck,
@@ -88,9 +108,11 @@ impl CheckType {
         Self::AerialApplicationProficiencyCheck,
         Self::InstructorProficiencyCheck,
         Self::ExaminerProficiencyCheck,
+        Self::DualFlightCheck,
+        Self::OperatorSoloFlightAssessment,
     ];
 
-    /// Its stored spelling, and its name in regs 61.745(3) and (3A)'s words.
+    /// Its stored spelling, and its name in Part 61's words.
     fn spelling(self) -> (&'static str, &'static str) {
         match self {
             Self::FlightTest => ("flight_test", "flight test"),
@@ -117,6 +139,11 @@ impl CheckType {
             Self::ExaminerProficiencyCheck => {
                 ("examiner_proficiency_check", "examiner proficiency check")
             }
+            Self::DualFlightCheck => ("dual_flight_check", "dual flight check"),
+            Self::OperatorSoloFlightAssessment => (
+                "operator_solo_flight_assessment",
+                "operator's assessment as competent to conduct a solo flight",
+            ),
         }
     }
 
@@ -125,7 +152,7 @@ impl CheckType {
         self.spelling().0
     }
 
-    /// Its name, in regs 61.745(3) and (3A)'s words.
+    /// Its name, in Part 61's words.
     pub fn label(self) -> &'static str {
         self.spelling().1
     }
@@ -139,7 +166,8 @@ impl CheckType {
 }
 
 /// Whether the pilot passed the check ("passes", "successfully completes",
-/// reg 61.745(3)).
+/// reg 61.745(3); "successfully completed a dual flight check", reg
+/// 61.115(1)(a); "assessed ... as competent", reg 61.1225(4)(b)(ii)).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CheckOutcome {
     /// `passed`.
@@ -641,6 +669,60 @@ impl LicenceLevel {
     }
 }
 
+/// The kinds of solo flight an operator's assessment can be for, of those
+/// reg 61.1225(5) lists. A cross-country flight and a night flight are left
+/// out until they are needed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SoloFlightKind {
+    /// `circuit_training_flight` (reg 61.1225(5)(a)).
+    CircuitTraining,
+    /// `flight_training_area_flight` (reg 61.1225(5)(b)).
+    FlightTrainingArea,
+}
+
+impl SoloFlightKind {
+    /// Every kind, in reg 61.1225(5)'s order, which CASA's question offers
+    /// them in.
+    pub const ALL: [Self; 2] = [Self::CircuitTraining, Self::FlightTrainingArea];
+
+    /// Its stored spelling, its name in reg 61.1225(5)'s words, and the
+    /// paragraph that names it.
+    fn spelling(self) -> (&'static str, &'static str, &'static str) {
+        match self {
+            Self::CircuitTraining => (
+                "circuit_training_flight",
+                "circuit training flight",
+                "61.1225(5)(a)",
+            ),
+            Self::FlightTrainingArea => (
+                "flight_training_area_flight",
+                "flight between an aerodrome and the flight training area for the aerodrome",
+                "61.1225(5)(b)",
+            ),
+        }
+    }
+
+    /// Its stored spelling.
+    pub fn as_str(self) -> &'static str {
+        self.spelling().0
+    }
+
+    /// Its name, in reg 61.1225(5)'s words.
+    pub fn label(self) -> &'static str {
+        self.spelling().1
+    }
+
+    /// The paragraph that names it.
+    pub fn regulation(self) -> &'static str {
+        self.spelling().2
+    }
+
+    /// The kind a stored spelling names; `None` for any other.
+    pub fn parse(spelling: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.as_str() == spelling)
+    }
+}
+
 /// One purpose of a flight test, with its own outcome: one flight test can
 /// be for more than one grant (regs 61.155(2)(b) and 61.175), and passed
 /// for one and failed for another.
@@ -682,13 +764,24 @@ pub(super) const OUTCOME: &str = "outcome";
 pub(super) const CHECK_PURPOSES: &str = "check_purposes";
 pub(super) const FLIGHT_REVIEW_RATINGS: &str = "flight_review_ratings";
 pub(super) const LICENCE_LEVEL: &str = "licence_level";
+pub(super) const SOLO_FLIGHT_KIND: &str = "solo_flight_kind";
 
 /// Every key of the format, in the order
-/// [`AssessmentInformation::to_information`] writes them. Version 3 is read
-/// with them too: it had no `licence_level`, but the pilot adds it by hand
-/// to information still of version 3, as [`MigrationRefused::NeedsAnswer`]
-/// says, for the migration to read there.
-const KEYS: [&str; 5] = [
+/// [`AssessmentInformation::to_information`] writes them.
+const KEYS: [&str; 6] = [
+    CHECK_TYPE,
+    OUTCOME,
+    CHECK_PURPOSES,
+    FLIGHT_REVIEW_RATINGS,
+    LICENCE_LEVEL,
+    SOLO_FLIGHT_KIND,
+];
+
+/// Version 4's keys. Version 3 is read with them too: it had no
+/// `licence_level`, but the pilot adds it by hand to information still of
+/// version 3, as [`MigrationRefused::NeedsAnswer`] says, for the migration
+/// to read there.
+const VERSION_4_KEYS: [&str; 5] = [
     CHECK_TYPE,
     OUTCOME,
     CHECK_PURPOSES,
@@ -701,6 +794,31 @@ const KEYS: [&str; 5] = [
 /// added, as version 3 is, for an answer the pilot adds by hand to
 /// information still of version 2.
 const VERSION_2_KEYS: [&str; 4] = [CHECK_TYPE, OUTCOME, CHECK_PURPOSES, LICENCE_LEVEL];
+
+/// The check types version 5 added, which no older version reads.
+const CHECK_TYPES_ADDED_IN_VERSION_5: [CheckType; 2] = [
+    CheckType::DualFlightCheck,
+    CheckType::OperatorSoloFlightAssessment,
+];
+
+/// Read stored information of an older `version`, with the `keys` it is read
+/// with. Its answers mean what this version's do, so this version's reader
+/// reads them, but for the check types version 5 added, which it refuses.
+fn read_older(
+    information: &AuthoritySpecificInformation,
+    version: u32,
+    keys: &[&str],
+) -> Result<AssessmentInformation, Unreadable> {
+    let answers = stored::answers(information, version, keys, true)?;
+    let read = AssessmentInformation::from_answers(answers)?;
+    if read
+        .check_type
+        .is_some_and(|check| CHECK_TYPES_ADDED_IN_VERSION_5.contains(&check))
+    {
+        return Err(Unreadable::InvalidAnswer(CHECK_TYPE));
+    }
+    Ok(read)
+}
 
 /// The keys version 4 added, with what each says to add to a purpose that
 /// stored information of an older version holds without it.
@@ -767,12 +885,39 @@ fn replace_any_instrument_endorsement() -> String {
     )
 }
 
-// The migration from version 3 reads it with this version's reader: a new
-// version writes a migration of its own.
-const _: () = assert!(AssessmentInformation::VERSION == 4);
+// The migrations read older versions with this version's reader
+// (`read_older`), and the last one stamps this version: a new version writes
+// a migration of its own.
+const _: () = assert!(AssessmentInformation::VERSION == 5);
+
+/// Rewrite one assessment's stored information of version 4 as version 5,
+/// the last step of
+/// [`LicensingAuthority::migrate_information`](logbook_shared_kernel::LicensingAuthority::migrate_information)'s:
+/// restamped as version 5, with every answer kept. Version 5 only adds two
+/// check types, `dual_flight_check` and `operator_solo_flight_assessment`,
+/// and `solo_flight_kind` for the second, so no answer of version 4 changes
+/// its meaning and nothing more is asked of it.
+pub(super) fn migrate_from_version_4(
+    information: &AuthoritySpecificInformation,
+) -> Result<AuthoritySpecificInformation, MigrationRefused> {
+    read_older(information, 4, &VERSION_4_KEYS).map_err(|error| unreadable(4, error))?;
+    let mut migrated = information.clone();
+    questions::ASSESSMENT.stamp(&mut migrated);
+    Ok(migrated)
+}
+
+/// The refusal of information of an older `version` that does not read.
+fn unreadable(version: u32, error: Unreadable) -> MigrationRefused {
+    MigrationRefused::Unreadable(format!(
+        "CASA's information on an assessment of version {version} does not read: {}",
+        AssessmentInformationError::from_unreadable(error)
+    ))
+}
 
 /// Rewrite one assessment's stored information of version 3 as version 4,
-/// for [`LicensingAuthority::migrate_information`](logbook_shared_kernel::LicensingAuthority::migrate_information):
+/// a step of
+/// [`LicensingAuthority::migrate_information`](logbook_shared_kernel::LicensingAuthority::migrate_information)'s,
+/// which then takes it to version 5 ([`migrate_from_version_4`]):
 /// restamped as version 4. Version 4 records each instrument endorsement a
 /// flight test was for as a purpose of its own, where version 3 had one
 /// purpose, `instrument_endorsement`, for any; and it adds `licence_level`,
@@ -792,14 +937,7 @@ pub(super) fn migrate_from_version_3(
     information: &AuthoritySpecificInformation,
 ) -> Result<AuthoritySpecificInformation, MigrationRefused> {
     let (readable, held) = without_any_instrument_endorsement(information);
-    stored::answers(&readable, 3, &KEYS, true)
-        .and_then(AssessmentInformation::from_answers)
-        .map_err(|unreadable| {
-            MigrationRefused::Unreadable(format!(
-                "CASA's information on an assessment of version 3 does not read: {}",
-                AssessmentInformationError::from_unreadable(unreadable)
-            ))
-        })?;
+    read_older(&readable, 3, &VERSION_4_KEYS).map_err(|error| unreadable(3, error))?;
     let purposes_apply = applicable(information, record)
         .value()
         .get(CHECK_PURPOSES)
@@ -847,14 +985,16 @@ pub(super) fn migrate_from_version_3(
             object.remove(key);
         }
     }
-    let mut migrated = AuthoritySpecificInformation::new(migrated);
-    questions::ASSESSMENT.stamp(&mut migrated);
-    Ok(migrated)
+    object.insert(
+        AuthoritySpecificInformation::VERSION_KEY.to_owned(),
+        4.into(),
+    );
+    Ok(AuthoritySpecificInformation::new(migrated))
 }
 
 impl AssessmentInformation {
     /// The version of this format.
-    pub const VERSION: u32 = 4;
+    pub const VERSION: u32 = 5;
 
     /// Read stored information, which carries its version: it must be
     /// [`Self::VERSION`]. A key that is not this format's, or a spelling
@@ -866,8 +1006,8 @@ impl AssessmentInformation {
     /// ratings the same way, each one of [`CheckPurpose::REVIEWED`]. An empty
     /// list is refused, as no purposes are stored as no key. An answer to a
     /// question that does not apply (a flight test's or a flight review's own
-    /// outcome, another check's purposes or ratings, a `licence_level` whose
-    /// purpose is gone) is read here as stored; the checks
+    /// outcome, another check's purposes, ratings or `solo_flight_kind`, a
+    /// `licence_level` whose purpose is gone) is read here as stored; the checks
     /// read the information without those answers ([`applicable`]), as the
     /// host removes them on a save.
     pub fn read(
@@ -910,6 +1050,7 @@ impl AssessmentInformation {
             check_purposes: purposes(CHECK_PURPOSES, &CheckPurpose::ALL)?,
             flight_review_ratings: purposes(FLIGHT_REVIEW_RATINGS, &CheckPurpose::REVIEWED)?,
             licence_level: choice(answers, LICENCE_LEVEL, LicenceLevel::parse)?,
+            solo_flight_kind: choice(answers, SOLO_FLIGHT_KIND, SoloFlightKind::parse)?,
         })
     }
 
@@ -929,6 +1070,7 @@ impl AssessmentInformation {
             stored_purposes(&self.check_purposes),
             stored_purposes(&self.flight_review_ratings),
             self.licence_level.map(|level| level.as_str().into()),
+            self.solo_flight_kind.map(|kind| kind.as_str().into()),
         ];
         stored::information(KEYS.into_iter().zip(values))
     }
@@ -968,7 +1110,7 @@ pub(crate) enum AssessmentMigrationError {
 /// version 3, the first step of
 /// [`LicensingAuthority::migrate_information`](logbook_shared_kernel::LicensingAuthority::migrate_information)'s
 /// from version 2, which then takes it to version 4
-/// ([`migrate_from_version_3`]); `entry` is the entry the assessment names. Version 3 asks what a flight
+/// ([`migrate_from_version_3`]) and version 5; `entry` is the entry the assessment names. Version 3 asks what a flight
 /// review was for, as a flight test's purposes are asked, each rating with
 /// its outcome, and a flight review has no outcome of its own. So a flight
 /// review's outcome is moved to the class rating of its entry's aircraft
@@ -986,13 +1128,11 @@ pub(super) fn migrate_from_version_2(
     entry: &Entry,
 ) -> Result<AuthoritySpecificInformation, AssessmentMigrationError> {
     let (readable, _) = without_any_instrument_endorsement(information);
-    let answers = stored::answers(&readable, 2, &VERSION_2_KEYS, true)
-        .and_then(AssessmentInformation::from_answers)
-        .map_err(|unreadable| {
-            AssessmentMigrationError::Unreadable(AssessmentInformationError::from_unreadable(
-                unreadable,
-            ))
-        })?;
+    let answers = read_older(&readable, 2, &VERSION_2_KEYS).map_err(|unreadable| {
+        AssessmentMigrationError::Unreadable(AssessmentInformationError::from_unreadable(
+            unreadable,
+        ))
+    })?;
     let mut migrated = information.value().clone();
     let object = migrated
         .as_object_mut()
@@ -1053,8 +1193,8 @@ fn purposes(value: &Value, offered: &[CheckPurpose]) -> Option<Vec<AssessedPurpo
 
 /// Stored information without the answers to questions that do not apply
 /// to the assessment `record` (a flight test's or a flight review's own
-/// outcome, another check's purposes or ratings, a `licence_level` whose
-/// purpose is gone), as the host removes them on a save.
+/// outcome, another check's purposes, ratings or `solo_flight_kind`, a
+/// `licence_level` whose purpose is gone), as the host removes them on a save.
 pub(crate) fn applicable(
     information: &AuthoritySpecificInformation,
     record: Record,
