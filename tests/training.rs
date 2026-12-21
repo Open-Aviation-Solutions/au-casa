@@ -7,17 +7,26 @@
 
 #![cfg(feature = "training")]
 
+use std::collections::BTreeMap;
+
 use au_casa::training::Casa;
 use au_casa_competency_standards as standards;
+use icao_shared_kernel::{
+    Aircraft, AircraftRegistration, AircraftType, FlightDuration, NationalityMark,
+};
 use time::macros::date;
-use training_shared_kernel::authority::{SourceError, SourceKind, TrainingAuthority};
+use training_shared_kernel::authority::{
+    FinalStandardMet, SourceError, SourceKind, TrainingAuthority,
+};
 use training_shared_kernel::model::{
-    CourseId, Enrolment, ItemId, LessonId, LevelId, Planned, ScaleId, SourceId,
+    Assessment, CourseId, Enrolment, Grade, ItemId, LessonId, LevelId, Planned, RecordSources,
+    ScaleId, SourceId, Subject, TermId, Training, TrainingRecord,
 };
 use uuid::Uuid;
 
 const MOS: &str = "part61-mos-F2025C00050";
 const RPL: &str = "rpl-a-part-141-v2.1";
+const RPL_COURSE: &str = "casa-sample-rpl-a-part-141";
 
 fn id(source: &str) -> SourceId {
     SourceId::new(source)
@@ -199,17 +208,297 @@ fn gives_ac_61_09s_assessment_types() {
     );
 }
 
-#[test]
-fn does_not_yet_count_the_flights_a_final_standard_was_met_on() {
-    let enrolment = Enrolment {
-        id: Uuid::nil(),
-        trainee: Uuid::nil(),
+/// The final standard of the RPL(A) syllabus's scale.
+fn final_level() -> &'static str {
+    standards::syllabus(RPL).unwrap().scale.final_standard
+}
+
+/// A level of the RPL(A) syllabus's scale that is not its final standard.
+fn lower_level() -> &'static str {
+    let levels = standards::syllabus(RPL).unwrap().scale.levels;
+    let lower = levels.iter().find(|l| l.level != final_level());
+    lower.expect("a level below the final standard").level
+}
+
+/// Two criteria of A3.2 that a record grades.
+fn criteria() -> [ItemId; 2] {
+    let a3 = standards::unit(MOS, "A3").unwrap();
+    let graded: Vec<ItemId> = a3.elements[1]
+        .criteria
+        .iter()
+        .filter(|c| c.items.is_empty())
+        .map(|c| ItemId::new(c.id))
+        .take(2)
+        .collect();
+    graded.try_into().expect("two criteria with no sub-items")
+}
+
+fn enrolment() -> Enrolment {
+    Enrolment {
+        id: Uuid::from_u128(1),
+        trainee: Uuid::from_u128(2),
         source: id(RPL),
-        course: CourseId::new("casa-sample-rpl-a-part-141"),
-    };
+        course: CourseId::new(RPL_COURSE),
+    }
+}
+
+/// A formative assessment grading each item at the level given.
+fn formative(grades: &[(&ItemId, &str)]) -> Assessment {
+    Assessment {
+        kind: TermId::new("formative-assessment"),
+        grades: grades
+            .iter()
+            .map(|(item, achieved)| Grade {
+                item: (*item).clone(),
+                required: LevelId::new(final_level()),
+                achieved: LevelId::new(*achieved),
+            })
+            .collect(),
+    }
+}
+
+/// A made-up dual record of lesson 12, which plans no criteria, on a day of
+/// December 2026.
+fn record(record: u128, day: u8, flight: u128, assessments: Vec<Assessment>) -> TrainingRecord {
+    TrainingRecord {
+        id: Uuid::from_u128(record),
+        enrolment: enrolment().id,
+        sources: RecordSources {
+            competencies: id(MOS),
+            course: id(RPL),
+        },
+        course: CourseId::new(RPL_COURSE),
+        lesson: LessonId::new("12"),
+        instructor: Uuid::from_u128(3),
+        date: date!(2026 - 12 - 01).replace_day(day).unwrap(),
+        subject: Subject::Flight {
+            flight: Uuid::from_u128(flight),
+            aircraft: Aircraft::with(
+                Uuid::from_u128(4),
+                AircraftType::parse("C172").unwrap(),
+                AircraftRegistration::new(NationalityMark::parse("VH").unwrap(), "ABC").unwrap(),
+            ),
+        },
+        flight_time: FlightDuration::new(60).unwrap(),
+        training: Training::Dual(assessments),
+        comments: String::new(),
+        proceed: true,
+    }
+}
+
+/// CASA's answer over records that each fit the course they cite.
+fn answer(records: &[TrainingRecord]) -> BTreeMap<ItemId, FinalStandardMet> {
+    let casa = Casa::new();
+    let model = casa.competency_model(&id(MOS)).unwrap();
+    let course = &casa.courses(&id(RPL)).unwrap()[0];
+    let scale = &casa.grading_scales(&id(RPL)).unwrap()[0];
+    for record in records {
+        assert_eq!(record.check(&model, course, scale), Ok(()));
+    }
+    casa.criteria_final_standard_met(&enrolment(), records)
+        .unwrap()
+}
+
+/// The answer for a criterion met on the flights given, each by the ids of
+/// the records that show it.
+fn met(occasions: &[&[u128]], on_two_flights: bool) -> FinalStandardMet {
+    FinalStandardMet {
+        occasions: occasions
+            .iter()
+            .map(|records| records.iter().copied().map(Uuid::from_u128).collect())
+            .collect(),
+        on_two_flights,
+    }
+}
+
+#[test]
+fn a_criterions_final_standard_is_met_on_two_flights() {
+    let [a, b] = criteria();
+    let answer = answer(&[
+        // Given out of date order.
+        record(11, 3, 21, vec![formative(&[(&a, final_level())])]),
+        record(
+            10,
+            2,
+            20,
+            vec![formative(&[(&a, final_level()), (&b, final_level())])],
+        ),
+    ]);
     assert_eq!(
-        Casa::new().final_standard_met_on_two_flights(&enrolment, &[]),
-        Ok(Default::default())
+        answer,
+        BTreeMap::from([(a, met(&[&[10], &[11]], true)), (b, met(&[&[10]], false))])
+    );
+}
+
+#[test]
+fn only_the_final_standard_of_the_records_scale_counts() {
+    let [a, b] = criteria();
+    for level in standards::syllabus(RPL).unwrap().scale.levels {
+        let answer = answer(&[
+            record(10, 2, 20, vec![formative(&[(&a, level.level)])]),
+            record(11, 3, 21, vec![formative(&[(&a, level.level)])]),
+        ]);
+        let expected = if level.level == final_level() {
+            met(&[&[10], &[11]], true)
+        } else {
+            // Graded, and never met.
+            met(&[], false)
+        };
+        assert_eq!(answer[&a], expected, "level {}", level.level);
+        // Never graded.
+        assert!(!answer.contains_key(&b));
+    }
+}
+
+#[test]
+fn the_records_of_one_flight_are_one_occasion() {
+    let [a, _] = criteria();
+    let graded = |id, flight| record(id, 2, flight, vec![formative(&[(&a, final_level())])]);
+    let one_flight = answer(&[graded(10, 20), graded(11, 20)]);
+    assert_eq!(one_flight[&a], met(&[&[10, 11]], false));
+
+    // Two flights on the same day, in the same aircraft, are two.
+    let two_flights = answer(&[graded(10, 20), graded(12, 21), graded(11, 20)]);
+    assert_eq!(two_flights[&a], met(&[&[10, 11], &[12]], true));
+}
+
+#[test]
+fn any_two_flights_count_whatever_lower_grades_follow() {
+    let [a, _] = criteria();
+    let graded = |id, day, level| {
+        let flight = id + 10;
+        record(id, day, flight, vec![formative(&[(&a, level)])])
+    };
+    let answer = answer(&[
+        graded(10, 2, final_level()),
+        graded(11, 3, lower_level()),
+        graded(12, 4, final_level()),
+        graded(13, 5, lower_level()),
+        graded(14, 6, lower_level()),
+    ]);
+    assert_eq!(answer[&a], met(&[&[10], &[12]], true));
+}
+
+#[test]
+fn any_grade_at_the_final_standard_meets_it_on_that_flight() {
+    let [a, b] = criteria();
+    let answer = answer(&[
+        // Within one record: met then lower, and met twice.
+        record(
+            10,
+            2,
+            20,
+            vec![
+                formative(&[(&a, final_level()), (&b, final_level())]),
+                formative(&[(&a, lower_level()), (&b, final_level())]),
+            ],
+        ),
+        // Across the two records of one flight, only the second shows it.
+        record(11, 3, 21, vec![formative(&[(&a, lower_level())])]),
+        record(12, 3, 21, vec![formative(&[(&a, final_level())])]),
+    ]);
+    assert_eq!(answer[&a], met(&[&[10], &[12]], true));
+    assert_eq!(answer[&b], met(&[&[10]], false));
+}
+
+#[test]
+fn a_grade_in_an_assessment_of_any_type_counts() {
+    let [a, _] = criteria();
+    for kind in Casa::new().assessment_types() {
+        let mut assessment = formative(&[(&a, final_level())]);
+        assessment.kind = kind.id;
+        let answer = answer(&[record(10, 2, 20, vec![assessment])]);
+        assert_eq!(answer[&a], met(&[&[10]], false), "{}", kind.name);
+    }
+}
+
+#[test]
+fn a_solo_record_is_no_occasion_and_a_dual_one_of_a_solo_lesson_is() {
+    let [a, _] = criteria();
+    // Lesson 11, the first solo, is planned solo.
+    let first_solo = |id, day, training| {
+        let mut record = record(id, day, id + 10, Vec::new());
+        record.lesson = LessonId::new("11");
+        record.training = training;
+        record
+    };
+    let solo = first_solo(10, 2, Training::Solo);
+    assert_eq!(answer(std::slice::from_ref(&solo)), BTreeMap::new());
+
+    let dual = Training::Dual(vec![formative(&[(&a, final_level())])]);
+    let answer = answer(&[
+        solo,
+        first_solo(11, 3, dual),
+        record(12, 4, 22, vec![formative(&[(&a, final_level())])]),
+    ]);
+    assert_eq!(answer, BTreeMap::from([(a, met(&[&[11], &[12]], true))]));
+}
+
+#[test]
+fn a_record_of_no_flight_time_is_no_occasion() {
+    let [a, _] = criteria();
+    let graded = |id, flight, level| record(id, 2, flight, vec![formative(&[(&a, level)])]);
+    let mut no_time = graded(10, 20, final_level());
+    no_time.flight_time = FlightDuration::new(0).unwrap();
+
+    // Alone, and beside a met flight: graded, and no occasion.
+    let alone = answer(std::slice::from_ref(&no_time));
+    assert_eq!(alone, BTreeMap::from([(a.clone(), met(&[], false))]));
+    let beside = answer(&[no_time.clone(), graded(11, 21, final_level())]);
+    assert_eq!(beside[&a], met(&[&[11]], false));
+
+    // Another record of its flight counts by its own grade and time.
+    let same_flight = answer(&[no_time.clone(), graded(11, 20, final_level())]);
+    assert_eq!(same_flight[&a], met(&[&[11]], false));
+    let lower = answer(&[no_time, graded(11, 20, lower_level())]);
+    assert_eq!(lower[&a], met(&[], false));
+}
+
+#[test]
+fn reads_only_the_enrolments_records() {
+    let [a, _] = criteria();
+    let mut other = record(10, 2, 20, vec![formative(&[(&a, final_level())])]);
+    other.enrolment = Uuid::from_u128(99);
+    assert_eq!(answer(&[other]), BTreeMap::new());
+}
+
+#[test]
+fn refuses_a_dual_record_whose_scale_it_cannot_read() {
+    let [a, _] = criteria();
+    let refused = |record: TrainingRecord| {
+        Casa::new()
+            .criteria_final_standard_met(&enrolment(), &[record])
+            .err()
+    };
+    let graded = record(10, 2, 20, vec![formative(&[(&a, final_level())])]);
+
+    let mut newer = graded.clone();
+    newer.sources.course = id("rpl-a-part-141-v9.9");
+    let unknown = SourceError::Unknown(newer.sources.course.clone());
+    assert_eq!(refused(newer.clone()), Some(unknown));
+    // A solo record has no grades to read.
+    newer.training = Training::Solo;
+    assert_eq!(refused(newer), None);
+
+    let mut another = graded;
+    another.course = CourseId::new("another-course");
+    let unknown = SourceError::UnknownCourse {
+        source: id(RPL),
+        course: another.course.clone(),
+    };
+    assert_eq!(refused(another), Some(unknown));
+}
+
+#[test]
+fn does_not_yet_answer_for_a_unit() {
+    let [a, b] = criteria();
+    let records = [(10, 20), (11, 21)].map(|(id, flight)| {
+        let grades = [(&a, final_level()), (&b, final_level())];
+        record(id, 2, flight, vec![formative(&grades)])
+    });
+    assert_eq!(
+        Casa::new().final_standard_met_on_two_flights(&enrolment(), &records),
+        Ok(BTreeMap::new())
     );
 }
 
