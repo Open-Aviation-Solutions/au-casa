@@ -558,7 +558,7 @@ lint` and `make test` run with the default features, with neither, with
   groups a flight's entries, asserts the same result for both orders.
 
 `icao-shared-kernel`, logbook-shared-kernel and aircraft-type-descriptions
-are taken by a caret range (`^0.8`, `^0.19.0` and `^0.1.0`), not pinned exactly
+are taken by a caret range (`^0.9`, `^0.21.0` and `^0.1.0`), not pinned exactly
 (au-casa#24): sibling country crates (nz-caa and the like) depend on them
 too, and a consumer such as a logbook imports several at once. Exact pins on
 different patches cannot be resolved together; with caret ranges Cargo builds
@@ -614,6 +614,46 @@ with a new requirement. A privilege's id
 (`at-night-under-the-vfr|multi-engine-aeroplane`) may be kept by a host, so
 changing one is breaking. A privilege's id is fixed and is not derived from
 its name, so the name can be reworded without changing it.
+
+## Solo flight as a student pilot
+
+`student_pilot_privileges` (au-casa#178, pilot-logbook#551, in
+`logbook::student_pilot`) answers for a person with no pilot licence, whom the
+host asks about only when none is recorded: one privilege, "Solo flight as a
+student pilot" (reg 61.112(1)), with a part for each kind of solo flight the
+operator's assessment is recorded for (reg 61.1225(5)(a) and (b)). It gives
+each requirement with its result, its regulation as its id
+(`61.115(1)(a)`), and for the operator's assessment `|` and the kind of flight
+(`61.1225(4)|circuit-training-flight`). A host may keep these ids and the
+privilege's (`solo-flight-as-a-student-pilot`), so changing one is breaking,
+and none is an id of `requirements` or `privileges_for`. They are not
+`CasaRequirement`s, which `requirements_for` and `currency` answer. The
+readings, the owner's where au-casa#178 records them:
+
+- **The same type** (reg 61.115(1)(a)) is the same ICAO type designator, so a
+  dual flight check counts only for the type it was in. One recorded as
+  `ZZZZ` is left out of the kernel's `result` as well as `by_type`, so that
+  the requirement is never met with no type listed, and the requirement's
+  note says why. So is a check on an entry that is not dual flight, a session
+  among them, by the rule `problems_for` refuses it by.
+- **The last check** the 3 hours count from (reg 61.115(1)(b)) is the last
+  passed in any type, as the paragraph names none, so one recorded as `ZZZZ`
+  starts them again although it does not count for paragraph (a). One in a
+  session does not, as it is not a dual flight check ("in-flight", reg
+  61.010).
+- **Solo flight time** is counted in any aircraft, as CASA's total of it is,
+  and from the day of the check, that day included.
+- **The 30 days** are the check's own and the 29 after it, as the kernel's
+  `EventWindow` counts them for reg 61.395.
+- **A pass stands after a later failure**, for the dual flight check and for
+  the operator's assessment, which never expires, as reg 61.1225(4) asks for
+  it before the first solo flight of its kind.
+
+Left out: the holder of a recreational pilot licence, who can be a student
+pilot too (reg 61.112(2)); the exceptions to the 3 hours (reg 61.115(2) and
+(3)) and the medicals not listed (see "Medicals"), which the notes give; and
+the instructor's approval and supervision (reg 61.112(1)(c), (3)), which
+`records_cannot_show` gives.
 
 ## Medicals
 
