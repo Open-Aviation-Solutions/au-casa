@@ -631,11 +631,14 @@ and none is an id of `requirements` or `privileges_for`. They are not
 readings, the owner's where au-casa#178 records them:
 
 - **The same type** (reg 61.115(1)(a)) is the same ICAO type designator, so a
-  dual flight check counts only for the type it was in. One recorded as
-  `ZZZZ` is left out of the kernel's `result` as well as `by_type`, so that
-  the requirement is never met with no type listed, and the requirement's
-  note says why. So is a check on an entry that is not dual flight, a session
-  among them, by the rule `problems_for` refuses it by.
+  dual flight check counts only for the type it was in. One recorded as `ZZZZ`
+  is left out of the kernel's `result` as well as `by_type`, so that the
+  requirement is never met with no type listed, and the requirement's note
+  says why. So is a check on an entry that is not dual flight, a session among
+  them, by the rule `problems_for` refuses it by. A generic designator, such
+  as `GLID`, covers many types: a check recorded under it is counted and
+  listed, as au-casa#178 leaves out only `ZZZZ`, and the note says it counts
+  only for the actual type it was in.
 - **The last check** the 3 hours count from (reg 61.115(1)(b)) is the last
   passed in any type, as the paragraph names none, so one recorded as `ZZZZ`
   starts them again although it does not count for paragraph (a). One in a
@@ -647,7 +650,8 @@ readings, the owner's where au-casa#178 records them:
   `EventWindow` counts them for reg 61.395.
 - **A pass stands after a later failure**, for the dual flight check and for
   the operator's assessment, which never expires, as reg 61.1225(4) asks for
-  it before the first solo flight of its kind.
+  it before the first solo flight of its kind. Each one's note says so, and to
+  ask the instructor before flying solo.
 
 Left out: the holder of a recreational pilot licence, who can be a student
 pilot too (reg 61.112(2)); the exceptions to the 3 hours (reg 61.115(2) and

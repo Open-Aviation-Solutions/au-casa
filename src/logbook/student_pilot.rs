@@ -236,10 +236,12 @@ fn dual_flight_check(passed: &Passed) -> StudentPilotRequirement {
         },
     )
     .with_note(
-        "A check counts only for the type of aircraft it was in. One in an aircraft with no ICAO \
-         type designator (recorded as ZZZZ) isn't counted, as its type can't be told from \
-         another's. Nor is one in a simulator, or on any other entry that isn't dual flight, as \
-         a dual flight check is an assessment in flight.",
+        "A check counts only for the actual type of aircraft it was in. A designator such as GLID \
+         (a glider with no designator of its own) covers many types, so a check listed under it \
+         doesn't count for another of them. A check in an aircraft recorded as ZZZZ (no ICAO type \
+         designator) isn't counted at all, nor is one in a simulator or on any other entry that \
+         isn't dual flight, as the check is done in flight. Failing a check after passing one \
+         doesn't change what is shown here: if you have, ask your instructor before flying solo.",
     )
 }
 
@@ -283,11 +285,12 @@ fn solo_time(casa: &Casa, passed: &Passed, logbook: &Logbook) -> StudentPilotReq
     )
     .with_note(
         "A check in any type of aircraft starts the 3 hours again, and a solo flight on the day \
-         of the check counts towards them. The limit doesn't apply to a student enrolled in an integrated training course (reg 61.115(2)), or to one \
-         training with a Part 141 operator for a private or commercial pilot licence with the \
-         rating for the category of aircraft, if the operator certifies in writing that the \
-         student is competent to safely conduct a solo flight in that category and has met the \
-         competency standards for a recreational pilot licence with that rating (reg 61.115(3)).",
+         of the check counts towards them. The limit doesn't apply to a student enrolled in an \
+         integrated training course (reg 61.115(2)), or to one training with a Part 141 operator \
+         for a private or commercial pilot licence with the rating for the category of aircraft, \
+         if the operator certifies in writing that the student is competent to safely conduct a \
+         solo flight in that category and has met the competency standards for a recreational \
+         pilot licence with that rating (reg 61.115(3)).",
     )
 }
 
@@ -341,6 +344,10 @@ fn operators_assessment(kind: SoloFlightKind, passed: &Passed) -> StudentPilotRe
                 SOLO_FLIGHT_KIND: kind.as_str(),
             })),
         },
+    )
+    .with_note(
+        "Failing an assessment after passing one doesn't change what is shown here: if you have, \
+         ask your instructor before flying solo.",
     )
 }
 
@@ -734,6 +741,18 @@ mod tests {
         assert_eq!(student.time().0, Some(ago(5)));
     }
 
+    #[test]
+    fn a_dual_flight_check_stands_after_a_later_failure() {
+        let mut student = Student::default();
+        student.check("C172", 5, CheckOutcome::Passed);
+        student.check("C172", 1, CheckOutcome::Failed);
+        assert!(student.is_met(CHECK));
+        assert_eq!(student.checked().1, ["C172"]);
+        let note = student.requirement(CHECK).note.unwrap();
+        assert!(note.contains("such as GLID") && note.contains("covers many types"));
+        assert!(note.contains("ask your instructor before flying solo"));
+    }
+
     /// A check in a `ZZZZ` aircraft or a simulator is in neither `result` nor
     /// `by_type`, alone or beside one that counts. The first is still a dual
     /// flight check, and reg 61.115(1)(b) names no type, so it starts the 3
@@ -823,6 +842,8 @@ mod tests {
         assert_eq!(assess(400, CheckOutcome::Failed), (false, false));
         assert_eq!(assess(300, CheckOutcome::Passed), (true, false));
         assert_eq!(assess(10, CheckOutcome::Failed), (true, false));
+        let note = student.requirement(own).note.unwrap();
+        assert!(note.contains("ask your instructor before flying solo"));
         // It is no dual flight check.
         assert_eq!(student.time().0, None);
         let RequirementResult::Assessment { result, .. } = student.requirement(own).result else {
