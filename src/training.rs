@@ -11,8 +11,9 @@
 //! the source version asked for: au-casa holds no copy of their words, the
 //! grading scales' and which level is the final competency standard
 //! included. What au-casa adds is CASA's reading of them: the levels of the
-//! competency model, each sample syllabus's course id, and the assessment
-//! types of AC 61-09.
+//! competency model, each sample syllabus's course id, the assessment types
+//! of AC 61-09, and how the flights on which a final standard was met are
+//! counted (AC 61-09 2.3.4).
 //!
 //! Built only with the `training` feature.
 
@@ -23,12 +24,15 @@ use standards::Mark;
 use time::format_description::well_known::Iso8601;
 use time::Date;
 use training_shared_kernel::authority::{
-    AuthorityId, Source, SourceError, SourceFile, SourceKind, Term, TrainingAuthority,
+    AuthorityId, FinalStandardMet, Source, SourceError, SourceFile, SourceKind, Term,
+    TrainingAuthority,
 };
 use training_shared_kernel::model::{
     CompetencyModel, Course, CourseId, Enrolment, GradingScale, Group, Item, ItemId, Lesson,
-    LessonId, Level, LevelId, Planned, Required, ScaleId, SourceId, TermId, TrainingRecord,
+    LessonId, Level, LevelId, Planned, Required, ScaleId, SourceId, Subject, TermId, Training,
+    TrainingRecord,
 };
+use uuid::Uuid;
 
 /// The levels of CASA's competency model, the outermost first: a unit of
 /// competency, and its elements (Part 61 MOS 8.5(a)).
@@ -48,6 +52,11 @@ const ASSESSMENT_TYPES: [(&str, &str); 3] = [
     ("diagnostic-assessment", "diagnostic assessment"),
     ("summative-assessment", "summative assessment"),
 ];
+
+/// How many separate flights the final competency standard is to be met on:
+/// "on at least two occasions, with each occasion on a separate flight" (AC
+/// 61-09 2.3.4).
+const FLIGHTS_REQUIRED: usize = 2;
 
 /// CASA's rules, as the training app calls them.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -187,7 +196,8 @@ impl TrainingAuthority for Casa {
     /// Not yet implemented: always an empty map, whatever the records show.
     /// Counting the flights on which each unit's final competency standard
     /// was met (AC 61-09 2.3.4) is au-casa#172, outside pilot-training's
-    /// first slice (the owner, on au-casa#170).
+    /// first slice (the owner, on au-casa#170). It is to be built on
+    /// [`criteria_final_standard_met`](TrainingAuthority::criteria_final_standard_met).
     fn final_standard_met_on_two_flights(
         &self,
         _enrolment: &Enrolment,
@@ -195,6 +205,97 @@ impl TrainingAuthority for Casa {
     ) -> Result<BTreeMap<ItemId, bool>, SourceError> {
         Ok(BTreeMap::new())
     }
+
+    /// Counted by AC 61-09 2.3.4: "competence must be demonstrated on at
+    /// least two occasions, with each occasion on a separate flight" (the
+    /// owner's decisions on pilot-training#98 and au-casa#176):
+    ///
+    /// - A grade meets the final standard when the standard achieved is the
+    ///   final standard of the scale of the course the record cites, at the
+    ///   source version it cites. A later version's scale changes nothing for
+    ///   it.
+    /// - The records of one flight are one occasion, and any two flights are
+    ///   enough: a lower grade between or since takes neither away.
+    /// - Any one grade at the final standard meets it on that flight, whatever
+    ///   the item's other grades on it.
+    /// - A grade counts in an assessment of any type, a formative one
+    ///   included: 2.3.4 names none, and the instructor uses a formative
+    ///   assessment "on every instructional flight" (2.3.2).
+    /// - A solo record grades nothing, so it is no occasion. A dual record
+    ///   counts whether its lesson was planned dual or solo.
+    ///
+    /// It certifies nothing. 2.3.4 speaks of "a unit or element of a
+    /// standard": this is what a unit's answer is to be counted from
+    /// (au-casa#172), not that answer.
+    ///
+    /// Only the enrolment's own records are read. Occasions on the same date
+    /// are in the order their records were given. The records are taken as
+    /// checked ([`TrainingRecord::check`]). A dual record citing a source, or
+    /// a course in it, that this version does not know is refused, as its
+    /// grades can't be read; a solo one has none to read.
+    fn criteria_final_standard_met(
+        &self,
+        enrolment: &Enrolment,
+        records: &[TrainingRecord],
+    ) -> Result<BTreeMap<ItemId, FinalStandardMet>, SourceError> {
+        let mut records: Vec<&TrainingRecord> = records
+            .iter()
+            .filter(|record| record.enrolment == enrolment.id)
+            .collect();
+        records.sort_by_key(|record| record.date);
+
+        // For each item graded, each flight its final standard was met on,
+        // with the records that show it.
+        let mut graded: BTreeMap<&ItemId, Vec<(Uuid, Vec<Uuid>)>> = BTreeMap::new();
+        for record in records {
+            let Training::Dual(assessments) = &record.training else {
+                continue;
+            };
+            let final_standard = final_standard(record)?;
+            for grade in assessments.iter().flat_map(|a| &a.grades) {
+                let flights = graded.entry(&grade.item).or_default();
+                if grade.achieved.as_str() != final_standard {
+                    continue;
+                }
+                // The kernel has no other subject yet. A session in a flight
+                // simulation training device is to count too (the owner, on
+                // pilot-training#8), once the kernel can record one.
+                let Subject::Flight { flight, .. } = &record.subject else {
+                    continue;
+                };
+                match flights.iter_mut().find(|(met_on, _)| met_on == flight) {
+                    // Graded more than once in the record, which shows it once.
+                    Some((_, shown_by)) if shown_by.contains(&record.id) => {}
+                    Some((_, shown_by)) => shown_by.push(record.id),
+                    None => flights.push((*flight, vec![record.id])),
+                }
+            }
+        }
+        Ok(graded
+            .into_iter()
+            .map(|(item, flights)| {
+                let met = FinalStandardMet {
+                    on_two_flights: flights.len() >= FLIGHTS_REQUIRED,
+                    occasions: flights.into_iter().map(|(_, shown_by)| shown_by).collect(),
+                };
+                (item.clone(), met)
+            })
+            .collect())
+    }
+}
+
+/// The final standard of the scale of the course a record cites, at the
+/// source version it cites.
+fn final_standard(record: &TrainingRecord) -> Result<&'static str, SourceError> {
+    let source = &record.sources.course;
+    let syllabus = known_syllabus(source)?;
+    if course_id(syllabus.source) != Some(record.course.as_str()) {
+        return Err(SourceError::UnknownCourse {
+            source: source.clone(),
+            course: record.course.clone(),
+        });
+    }
+    Ok(syllabus.scale.final_standard)
 }
 
 /// The course id of a sample syllabus, by its source id.

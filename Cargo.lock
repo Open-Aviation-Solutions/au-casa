@@ -755,9 +755,9 @@ checksum = "06bdbd8cfc056b8d2e2e85f29b56a3bdbecb527cef81eb39e3e7b98af4652770"
 
 [[package]]
 name = "training-shared-kernel"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a40c7998366f4377756dd81c2876923a3631b7b9783a87714e0b7a0549af40e8"
+checksum = "7e445052c1c08987901c957b89cc59ec8ef3f9bcc4fac9c809ef7cd6427119db"
 dependencies = [
  "icao-shared-kernel",
  "time",

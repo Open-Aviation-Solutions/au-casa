@@ -248,7 +248,41 @@ answers one such question:
   syllabus fails on a new one until it has a row.
   `final_standard_met_on_two_flights` is not yet implemented: it gives an
   empty map whatever the records (the owner, on au-casa#170; counting the
-  flights of AC 61-09 2.3.4 is au-casa#172).
+  flights of AC 61-09 2.3.4 for a unit is au-casa#172).
+  `criteria_final_standard_met` (au-casa#176) answers for each criterion the
+  records grade: the separate flights its final standard was met on, by
+  training record, and whether that is on two of them. The unit's answer is to
+  be built on it, so that the two cannot disagree. How it counts (the owner, on
+  pilot-training#98 and au-casa#176):
+  - A grade meets the final standard when the standard achieved is the
+    `final_standard` of the scale of the course the record cites, read at the
+    source version it cites (pilot-training's ADR 0003), never a level written
+    in the code.
+  - Records that reference the same `Flight` are one occasion, however many
+    they are, and two flights on one day are two.
+  - Any two flights count, not the latest two, and a lower grade since takes
+    neither away.
+  - An item graded more than once on a flight has met it on that flight if any
+    of those grades is at the final standard.
+  - An assessment of any type counts, formative included: 2.3.4 names none,
+    and by 2.3.2 the instructor uses a formative one on every instructional
+    flight.
+  - A solo record holds no grades, so it is no occasion. What counts is how the
+    lesson was flown, not how it was planned: a dual record of a lesson planned
+    solo counts as any other.
+  - A criterion graded and never at the final standard is in the answer with no
+    occasions; one never graded is not in it.
+  - A dual record whose course source this version does not know, or whose
+    course is not that source's, refuses the whole answer, as leaving it out
+    could hide a flight.
+  - The kernel's only `Subject` is a flight. When it has a session in a flight
+    simulation training device, which is to count (the owner, on
+    pilot-training#8), the counting needs a case for it: `Subject` is
+    `#[non_exhaustive]`, so the compiler will not ask for one.
+
+  An answer for a criterion certifies nothing: 2.3.4 speaks of "a unit or
+  element of a standard", and a criterion's answer is only what a unit's is
+  counted from.
 
 **The information's readers are crate-private (au-casa#68).** `logbook`
 exports only `Casa`; the migration of stored information is
@@ -287,8 +321,9 @@ build without it that no longer compiles fails `make check`.
 dependencies on training-shared-kernel and au-casa-competency-standards, are
 built only with the `training` Cargo feature, which is off by default and
 independent of `logbook`: the logbook builds as before, and the training app
-takes `default-features = false, features = ["training"]`. Both are taken by
-a caret range (`^0.1.0`), as the logbook's kernels are (see below). `make
+takes `default-features = false, features = ["training"]`. The kernel is taken
+by a caret range (`^0.2.0`), as the logbook's kernels are (see below), and the
+data crate at an exact version (see `training`, above). `make
 lint` and `make test` run with the default features, with neither, with
 `training` alone and with both.
 
