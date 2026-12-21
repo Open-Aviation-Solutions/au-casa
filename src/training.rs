@@ -221,6 +221,10 @@ impl TrainingAuthority for Casa {
     /// - A grade counts in an assessment of any type, a formative one
     ///   included: 2.3.4 names none, and the instructor uses a formative
     ///   assessment "on every instructional flight" (2.3.2).
+    /// - A record of no flight time is no flight, so it is no occasion, though
+    ///   an item graded in it is still in the answer (the owner, on
+    ///   pilot-training#51). Another record of the same flight that has flight
+    ///   time still counts.
     /// - A solo record grades nothing, so it is no occasion. A dual record
     ///   counts whether its lesson was planned dual or solo.
     ///
@@ -252,9 +256,10 @@ impl TrainingAuthority for Casa {
                 continue;
             };
             let final_standard = final_standard(record)?;
+            let no_flight_time = record.flight_time.total_minutes() == 0;
             for grade in assessments.iter().flat_map(|a| &a.grades) {
                 let flights = graded.entry(&grade.item).or_default();
-                if grade.achieved.as_str() != final_standard {
+                if grade.achieved.as_str() != final_standard || no_flight_time {
                     continue;
                 }
                 // The kernel has no other subject yet. A session in a flight

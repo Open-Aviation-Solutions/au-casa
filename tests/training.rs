@@ -435,6 +435,26 @@ fn a_solo_record_is_no_occasion_and_a_dual_one_of_a_solo_lesson_is() {
 }
 
 #[test]
+fn a_record_of_no_flight_time_is_no_occasion() {
+    let [a, _] = criteria();
+    let graded = |id, flight, level| record(id, 2, flight, vec![formative(&[(&a, level)])]);
+    let mut no_time = graded(10, 20, final_level());
+    no_time.flight_time = FlightDuration::new(0).unwrap();
+
+    // Alone, and beside a met flight: graded, and no occasion.
+    let alone = answer(std::slice::from_ref(&no_time));
+    assert_eq!(alone, BTreeMap::from([(a.clone(), met(&[], false))]));
+    let beside = answer(&[no_time.clone(), graded(11, 21, final_level())]);
+    assert_eq!(beside[&a], met(&[&[11]], false));
+
+    // Another record of its flight counts by its own grade and time.
+    let same_flight = answer(&[no_time.clone(), graded(11, 20, final_level())]);
+    assert_eq!(same_flight[&a], met(&[&[11]], false));
+    let lower = answer(&[no_time, graded(11, 20, lower_level())]);
+    assert_eq!(lower[&a], met(&[], false));
+}
+
+#[test]
 fn reads_only_the_enrolments_records() {
     let [a, _] = criteria();
     let mut other = record(10, 2, 20, vec![formative(&[(&a, final_level())])]);

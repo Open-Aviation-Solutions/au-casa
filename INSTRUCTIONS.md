@@ -282,6 +282,10 @@ answers one such question:
   - An assessment of any type counts, formative included: 2.3.4 names none,
     and by 2.3.2 the instructor uses a formative one on every instructional
     flight.
+  - A record of no flight time is no flight, so it is no occasion (the owner,
+    on pilot-training#51), and is not listed in one. An item graded in it is
+    still in the answer, and another record of the same `Flight` that has
+    flight time still counts.
   - A solo record holds no grades, so it is no occasion. What counts is how the
     lesson was flown, not how it was planned: a dual record of a lesson planned
     solo counts as any other.
