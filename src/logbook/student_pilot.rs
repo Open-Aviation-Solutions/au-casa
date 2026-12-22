@@ -261,8 +261,9 @@ fn dual_flight_check(assessed: &Assessed) -> StudentPilotRequirement {
     StudentPilotRequirement::new(
         RequirementId::new("61.115(1)(a)"),
         "Dual flight check",
-        "A dual flight check passed within the previous 30 days, in the same type of aircraft as \
-         the solo flight",
+        "An in-flight assessment by a flight instructor of your competency to conduct a solo \
+         training flight, passed within the previous 30 days in the same type of aircraft as the \
+         solo flight",
         "61.115(1)(a)",
         RequirementResult::Assessment {
             result: every_type.result(),
@@ -738,6 +739,20 @@ mod tests {
         ] {
             assert!(note.contains(other), "{other}");
         }
+    }
+
+    /// The words are reg 61.010's definition of a dual flight check, with
+    /// "your competency" for "the competency of a student pilot", then reg
+    /// 61.115(1)(a)'s 30 days and type: a student with nothing recorded is
+    /// told what one is (au-casa#183).
+    #[test]
+    fn the_dual_flight_check_says_what_one_is() {
+        assert_eq!(
+            Student::default().requirement(CHECK).description,
+            "An in-flight assessment by a flight instructor of your competency to conduct a solo \
+             training flight, passed within the previous 30 days in the same type of aircraft as \
+             the solo flight"
+        );
     }
 
     /// "Within the previous 30 days": current on the 30th day, the check's
