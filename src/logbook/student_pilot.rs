@@ -341,10 +341,10 @@ fn solo_time(casa: &Casa, assessed: &Assessed, logbook: &Logbook) -> StudentPilo
         }),
     )
     .with_note(
-        "A dual flight check in any type of aircraft starts the 3 hours again. Solo flights on \
-         the day of the check count towards them. The limit doesn't apply to some students on \
-         integrated courses or training with a Part 141 operator: ask your instructor (reg \
-         61.115(2) and (3)).",
+        "Passing a dual flight check in any type of aircraft starts the 3 hours again. Solo \
+         flights on the day of the check count towards them. The limit doesn't apply to some \
+         students on integrated courses or training with a Part 141 operator: ask your \
+         instructor (reg 61.115(2) and (3)).",
     )
 }
 
@@ -929,6 +929,9 @@ mod tests {
         assert_eq!(student.time(), (Some(ago(5)), solo, left));
         assert_eq!(student.is_met(SOLO_TIME), met);
         let note = student.requirement(SOLO_TIME).note.unwrap();
+        assert!(note.starts_with(
+            "Passing a dual flight check in any type of aircraft starts the 3 hours again."
+        ));
         assert!(note.contains("reg 61.115(2) and (3)"));
     }
 
