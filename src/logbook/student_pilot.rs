@@ -52,18 +52,18 @@ pub(super) fn solo_flight(
     logbook: &Logbook,
     as_of: Date,
 ) -> StudentPilotPrivilege {
-    let passed = Passed::by(as_of, logbook);
+    let assessed = Assessed::by(as_of, logbook);
     let mut requirements = vec![
         arn(reference_number),
         age(date_of_birth, as_of),
         medical(medicals, as_of),
-        dual_flight_check(&passed),
-        solo_time(casa, &passed, logbook),
+        dual_flight_check(&assessed),
+        solo_time(casa, &assessed, logbook),
     ];
     let shared: Vec<RequirementId> = requirements.iter().map(|r| r.id.clone()).collect();
     let mut parts = Vec::new();
     for kind in SoloFlightKind::ALL {
-        let assessment = operators_assessment(kind, &passed);
+        let assessment = operators_assessment(kind, &assessed);
         let mut rests_on = shared.clone();
         rests_on.push(assessment.id.clone());
         parts.push(PrivilegePart::new(part_name(kind), rests_on));
@@ -88,15 +88,15 @@ fn part_name(kind: SoloFlightKind) -> &'static str {
     }
 }
 
-/// The assessments passed by a day, each with its entry and its information.
-/// One whose entry is not in the logbook, which a host does not let happen,
-/// is left out.
-struct Passed<'a> {
+/// The assessments made by a day, passed or failed, each with its entry and
+/// its information. One whose entry is not in the logbook, which a host does
+/// not let happen, is left out.
+struct Assessed<'a> {
     as_of: Date,
     assessments: Vec<(&'a Assessment, &'a Entry, AssessmentInformation)>,
 }
 
-impl<'a> Passed<'a> {
+impl<'a> Assessed<'a> {
     fn by(as_of: Date, logbook: &'a Logbook) -> Self {
         let entries: BTreeMap<&EntryId, &Entry> = logbook
             .entries
@@ -109,26 +109,30 @@ impl<'a> Passed<'a> {
             .filter(|assessment| assessment.date <= as_of)
             .filter_map(|assessment| {
                 let entry = *entries.get(&assessment.entry)?;
-                let information = assessment_information(assessment, entry)?;
-                (information.outcome == Some(CheckOutcome::Passed)).then_some((
+                Some((
                     assessment,
                     entry,
-                    information,
+                    assessment_information(assessment, entry)?,
                 ))
             })
             .collect();
         Self { as_of, assessments }
     }
 
-    /// The dual flight checks, each with the aircraft type it was in: "an
-    /// in-flight assessment by a flight instructor" (reg 61.010), so one on
-    /// an entry that is not a flight of dual instruction, a session among
-    /// them, is not a dual flight check, as `problems_for` refuses it.
-    fn dual_flight_checks(&self) -> impl Iterator<Item = (&'a Assessment, &'a AircraftType)> + '_ {
+    /// The dual flight checks with this outcome, each with the aircraft type
+    /// it was in: "an in-flight assessment by a flight instructor" (reg
+    /// 61.010), so one on an entry that is not a flight of dual instruction, a
+    /// session among them, is not a dual flight check, as `problems_for`
+    /// refuses it.
+    fn dual_flight_checks(
+        &self,
+        outcome: CheckOutcome,
+    ) -> impl Iterator<Item = (&'a Assessment, &'a AircraftType)> + '_ {
         self.assessments
             .iter()
-            .filter(|(_, entry, information)| {
+            .filter(move |(_, entry, information)| {
                 information.check_type == Some(CheckType::DualFlightCheck)
+                    && information.outcome == Some(outcome)
                     && not_dual_flight(entry).is_none()
             })
             .filter_map(|&(assessment, entry, _)| match entry.subject() {
@@ -136,6 +140,30 @@ impl<'a> Passed<'a> {
                 Subject::Session { .. } => None,
             })
     }
+
+    /// The operator's assessments for this kind of solo flight with this
+    /// outcome, on any entry.
+    fn operators_assessments(
+        &self,
+        kind: SoloFlightKind,
+        outcome: CheckOutcome,
+    ) -> impl Iterator<Item = &'a Assessment> + '_ {
+        self.assessments
+            .iter()
+            .filter(move |(_, _, information)| {
+                information.check_type == Some(CheckType::OperatorSoloFlightAssessment)
+                    && information.solo_flight_kind == Some(kind)
+                    && information.outcome == Some(outcome)
+            })
+            .map(|&(assessment, _, _)| assessment)
+    }
+}
+
+/// Whether a pass still stands, given the day of the last failure that could
+/// end it: a failure ends every pass before it and on its own day, as entries
+/// on one day have no order to rely on (the owner, on au-casa#178).
+fn stands(passed: &Assessment, last_failed: Option<Date>) -> bool {
+    last_failed.is_none_or(|failed| passed.date > failed)
 }
 
 /// Reg 61.113(1)(a): the student pilot "has an ARN".
@@ -200,19 +228,32 @@ fn medical(medicals: &[HeldMedical], as_of: Date) -> StudentPilotRequirement {
 /// A check recorded as `ZZZZ` is in no type that can be told from another, so
 /// it is left out of `result` as well as `by_type` (the owner, on
 /// au-casa#178), and the two agree: `result` is current exactly when a type is
-/// listed. A failed check is not counted, and does not end one passed before
-/// it, which is still completed "within the previous 30 days".
-fn dual_flight_check(passed: &Passed) -> StudentPilotRequirement {
-    let window = || EventWindow::new(passed.as_of, CHECK_WINDOW_DAYS, 1);
+/// listed.
+///
+/// A failed check ends each pass in its own type that is not after it
+/// ([`stands`]), and none in another type. The regulation does not say so: the
+/// owner decided it, on au-casa#178. A failed check that would not have
+/// counted as a pass ends none.
+fn dual_flight_check(assessed: &Assessed) -> StudentPilotRequirement {
+    let mut last_failed: BTreeMap<&str, Date> = BTreeMap::new();
+    for (assessment, aircraft_type) in assessed.dual_flight_checks(CheckOutcome::Failed) {
+        let last = last_failed
+            .entry(aircraft_type.as_str())
+            .or_insert(assessment.date);
+        *last = assessment.date.max(*last);
+    }
+    let window = || EventWindow::new(assessed.as_of, CHECK_WINDOW_DAYS, 1);
     let mut every_type = window();
     let mut by_type: BTreeMap<&str, (&AircraftType, EventWindow)> = BTreeMap::new();
-    for (assessment, aircraft_type) in passed.dual_flight_checks() {
-        if aircraft_type.as_str() == NO_DESIGNATOR {
+    for (assessment, aircraft_type) in assessed.dual_flight_checks(CheckOutcome::Passed) {
+        let designator = aircraft_type.as_str();
+        if designator == NO_DESIGNATOR || !stands(assessment, last_failed.get(designator).copied())
+        {
             continue;
         }
         every_type.record_assessment(assessment);
         by_type
-            .entry(aircraft_type.as_str())
+            .entry(designator)
             .or_insert_with(|| (aircraft_type, window()))
             .1
             .record_assessment(assessment);
@@ -240,8 +281,11 @@ fn dual_flight_check(passed: &Passed) -> StudentPilotRequirement {
          (a glider with no designator of its own) covers many types, so a check listed under it \
          doesn't count for another of them. A check in an aircraft recorded as ZZZZ (no ICAO type \
          designator) isn't counted at all, nor is one in a simulator or on any other entry that \
-         isn't dual flight, as the check is done in flight. Failing a check after passing one \
-         doesn't change what is shown here: if you have, ask your instructor before flying solo.",
+         isn't dual flight, as the check is done in flight. Failing a check ends any earlier pass \
+         in the same type of aircraft (one with the same designator), though the regulation \
+         doesn't say so in so many words, and a pass and a failure on the same day count as \
+         failed. A check passed on a later day counts again. A failed check of a sort that isn't \
+         counted ends no pass.",
     )
 }
 
@@ -254,20 +298,22 @@ fn dual_flight_check(passed: &Passed) -> StudentPilotRequirement {
 /// as `ZZZZ` included, which paragraph (a) does not count. One in a simulator
 /// is not a dual flight check, so it does not start the 3 hours again. A solo
 /// flight on the day of the check counts as after it, as entries on one day
-/// have no order to rely on (the owner, on au-casa#178).
+/// have no order to rely on (the owner, on au-casa#178). A later failure does
+/// not change the 3 hours: they count from the last check passed, whether or
+/// not that pass still stands for paragraph (a) (the owner, there too).
 ///
 /// Subregulation (3)(a), for the holder of a recreational pilot licence, is
 /// left out of the note, as this is for a pilot with no licence.
-fn solo_time(casa: &Casa, passed: &Passed, logbook: &Logbook) -> StudentPilotRequirement {
-    let since = passed
-        .dual_flight_checks()
+fn solo_time(casa: &Casa, assessed: &Assessed, logbook: &Logbook) -> StudentPilotRequirement {
+    let since = assessed
+        .dual_flight_checks(CheckOutcome::Passed)
         .map(|(assessment, _)| assessment.date)
         .max();
     let minutes = |minutes| FlightDuration::new(minutes).expect("not negative");
     let used = since.map_or(minutes(0), |since| {
         let range = DateRange {
             from: Some(since),
-            until: Some(passed.as_of),
+            until: Some(assessed.as_of),
         };
         solo_flight_time(casa, logbook, range)
     });
@@ -297,16 +343,21 @@ fn solo_time(casa: &Casa, passed: &Passed, logbook: &Logbook) -> StudentPilotReq
 /// Reg 61.1225(4)(b)(ii): the student "has been assessed by the Part 141 or
 /// 142 operator as competent to conduct the solo flight", which an instructor
 /// must be satisfied of to approve one of its kind "for the first time". So
-/// one passed never expires, and a later one failed does not end it.
-fn operators_assessment(kind: SoloFlightKind, passed: &Passed) -> StudentPilotRequirement {
+/// one passed never expires.
+///
+/// One failed ends each pass for its own kind of flight that is not after it
+/// ([`stands`]), and none for the other kind. The regulation does not say so:
+/// the owner decided it, on au-casa#178.
+fn operators_assessment(kind: SoloFlightKind, assessed: &Assessed) -> StudentPilotRequirement {
     let check_type = CheckType::OperatorSoloFlightAssessment;
-    let mut assessments: Vec<_> = passed
-        .assessments
-        .iter()
-        .filter(|(_, _, information)| {
-            information.check_type == Some(check_type) && information.solo_flight_kind == Some(kind)
-        })
-        .map(|(assessment, _, _)| assessment.id.clone())
+    let last_failed = assessed
+        .operators_assessments(kind, CheckOutcome::Failed)
+        .map(|assessment| assessment.date)
+        .max();
+    let mut assessments: Vec<_> = assessed
+        .operators_assessments(kind, CheckOutcome::Passed)
+        .filter(|assessment| stands(assessment, last_failed))
+        .map(|assessment| assessment.id.clone())
         .collect();
     assessments.sort();
     let (id, name) = match kind {
@@ -331,7 +382,7 @@ fn operators_assessment(kind: SoloFlightKind, passed: &Passed) -> StudentPilotRe
         RequirementResult::Assessment {
             result: CurrencyResult {
                 expiry: (!assessments.is_empty()).then_some(Expiry::Never),
-                reference: passed.as_of,
+                reference: assessed.as_of,
                 qualifying: Vec::new(),
                 found: assessments.len(),
                 qualifying_assessments: assessments,
@@ -346,8 +397,9 @@ fn operators_assessment(kind: SoloFlightKind, passed: &Passed) -> StudentPilotRe
         },
     )
     .with_note(
-        "Failing an assessment after passing one doesn't change what is shown here: if you have, \
-         ask your instructor before flying solo.",
+        "Failing an assessment ends any earlier pass for the same kind of solo flight, though the \
+         regulation doesn't say so in so many words, and a pass and a failure on the same day \
+         count as failed. An assessment passed on a later day counts again.",
     )
 }
 
@@ -523,6 +575,14 @@ mod tests {
         EntryParts {
             capacity: Capacity::DualInstruction,
             ..simulated("s", ago(days_ago), "C172")
+        }
+    }
+
+    fn outcome(passed: bool) -> CheckOutcome {
+        if passed {
+            CheckOutcome::Passed
+        } else {
+            CheckOutcome::Failed
         }
     }
 
@@ -716,7 +776,7 @@ mod tests {
     }
 
     /// Neither counts, nor starts the 3 hours again, nor ends a check passed
-    /// before it.
+    /// before it in another type.
     #[rstest]
     #[case::failed(CheckOutcome::Failed, Capacity::DualInstruction)]
     #[case::not_dual_flight(CheckOutcome::Passed, Capacity::PilotInCommand)]
@@ -741,16 +801,66 @@ mod tests {
         assert_eq!(student.time().0, Some(ago(5)));
     }
 
-    #[test]
-    fn a_dual_flight_check_stands_after_a_later_failure() {
+    /// Checks in a C172, each days ago and with its outcome, in the order
+    /// recorded, and whether a pass stands after them. The 3 hours count from
+    /// the last one passed, whether or not it stands.
+    #[rstest]
+    #[case::passed_then_failed(&[(5, true), (1, false)], false)]
+    #[case::failed_then_passed(&[(5, false), (1, true)], true)]
+    #[case::recorded_out_of_order(&[(1, false), (5, true)], false)]
+    #[case::passed_first_on_one_day(&[(5, true), (5, false)], false)]
+    #[case::failed_first_on_one_day(&[(5, false), (5, true)], false)]
+    #[case::passed_again(&[(9, true), (5, false), (1, true)], true)]
+    #[case::passed_between_failures(&[(9, false), (5, true), (1, false)], false)]
+    #[case::failed_after_today(&[(5, true), (-1, false)], true)]
+    fn a_failed_dual_flight_check_ends_an_earlier_pass(
+        #[case] checks: &[(i64, bool)],
+        #[case] stands: bool,
+    ) {
+        let mut student = Student::default();
+        for &(days_ago, passed) in checks {
+            student.check("C172", days_ago, outcome(passed));
+        }
+        student.solo("C172", 0, 30);
+        let (result, types) = student.checked();
+        assert_eq!(student.is_met(CHECK), stands);
+        // A pass that has ended is not found, even beside one that stands.
+        assert_eq!(result.found, usize::from(stands));
+        assert_eq!(types.len(), usize::from(stands));
+        let last_passed = checks.iter().filter(|(_, passed)| *passed).map(|c| c.0);
+        assert_eq!(student.time(), (last_passed.min().map(ago), 30, 150));
+        let note = student.requirement(CHECK).note.unwrap();
+        for words in [
+            "such as GLID",
+            "covers many types",
+            "ends any earlier pass in the same type of aircraft",
+            "the regulation doesn't say so",
+            "a pass and a failure on the same day count as failed",
+        ] {
+            assert!(note.contains(words), "{words}");
+        }
+    }
+
+    /// A failure ends no pass in another type, and none at all when a pass on
+    /// its entry would not have counted.
+    #[rstest]
+    #[case::the_same_type(dual("C172", 1), &["P28A"])]
+    #[case::another_type(dual("C152", 1), &["C172", "P28A"])]
+    #[case::no_designator(dual("ZZZZ", 1), &["C172", "P28A"])]
+    #[case::a_simulator(dual_session(1), &["C172", "P28A"])]
+    #[case::not_dual_flight(flown("e", ago(1), "C172"), &["C172", "P28A"])]
+    fn a_failed_dual_flight_check_ends_a_pass_in_its_own_type_only(
+        #[case] failed_on: EntryParts,
+        #[case] left: &[&str],
+    ) {
         let mut student = Student::default();
         student.check("C172", 5, CheckOutcome::Passed);
-        student.check("C172", 1, CheckOutcome::Failed);
-        assert!(student.is_met(CHECK));
-        assert_eq!(student.checked().1, ["C172"]);
-        let note = student.requirement(CHECK).note.unwrap();
-        assert!(note.contains("such as GLID") && note.contains("covers many types"));
-        assert!(note.contains("ask your instructor before flying solo"));
+        student.check("P28A", 9, CheckOutcome::Passed);
+        student.assess(failed_on, 1, check(CheckOutcome::Failed));
+        let (result, types) = student.checked();
+        assert_eq!(types, left);
+        assert_eq!(result.found, left.len());
+        assert_eq!(student.time().0, Some(ago(5)));
     }
 
     /// A check in a `ZZZZ` aircraft or a simulator is in neither `result` nor
@@ -824,7 +934,7 @@ mod tests {
     }
 
     /// Each operator's assessment is for its own kind of flight, and does not
-    /// expire or end with a later one failed.
+    /// expire. One failed ends a pass for its own kind only.
     #[rstest]
     #[case::circuit_training(SoloFlightKind::CircuitTraining, CIRCUIT, TRAINING_AREA)]
     #[case::flight_training_area(SoloFlightKind::FlightTrainingArea, TRAINING_AREA, CIRCUIT)]
@@ -841,15 +951,69 @@ mod tests {
         assert_eq!(assess(-1, CheckOutcome::Passed), (false, false));
         assert_eq!(assess(400, CheckOutcome::Failed), (false, false));
         assert_eq!(assess(300, CheckOutcome::Passed), (true, false));
-        assert_eq!(assess(10, CheckOutcome::Failed), (true, false));
-        let note = student.requirement(own).note.unwrap();
-        assert!(note.contains("ask your instructor before flying solo"));
         // It is no dual flight check.
         assert_eq!(student.time().0, None);
         let RequirementResult::Assessment { result, .. } = student.requirement(own).result else {
             panic!("an assessment's");
         };
         assert_eq!((result.expiry, result.found), (Some(Expiry::Never), 1));
+
+        let mut student = Student::ready();
+        let failed = operators(kind, CheckOutcome::Failed);
+        student.assess(dual("C172", 10), 10, failed);
+        assert_eq!(student.not_met(), [own]);
+        let note = student.requirement(own).note.unwrap();
+        for words in [
+            "ends any earlier pass for the same kind of solo flight",
+            "the regulation doesn't say so",
+            "a pass and a failure on the same day count as failed",
+        ] {
+            assert!(note.contains(words), "{words}");
+        }
+    }
+
+    /// As for the dual flight check, by the day and not the order recorded.
+    #[rstest]
+    #[case::passed_then_failed(&[(5, true), (1, false)], false)]
+    #[case::failed_then_passed(&[(5, false), (1, true)], true)]
+    #[case::passed_first_on_one_day(&[(5, true), (5, false)], false)]
+    #[case::failed_first_on_one_day(&[(5, false), (5, true)], false)]
+    #[case::passed_again(&[(9, true), (5, false), (1, true)], true)]
+    #[case::failed_after_today(&[(5, true), (-1, false)], true)]
+    fn a_failed_operators_assessment_ends_an_earlier_pass(
+        #[case] assessments: &[(i64, bool)],
+        #[case] stands: bool,
+    ) {
+        let kind = SoloFlightKind::CircuitTraining;
+        let mut student = Student::default();
+        for &(days_ago, passed) in assessments {
+            let information = operators(kind, outcome(passed));
+            student.assess(dual("C172", days_ago), days_ago, information);
+        }
+        let RequirementResult::Assessment { result, .. } = student.requirement(CIRCUIT).result
+        else {
+            panic!("an assessment's");
+        };
+        assert_eq!(result.is_current(), stands);
+        assert_eq!(result.found, usize::from(stands));
+        assert_eq!(result.qualifying_assessments.len(), result.found);
+    }
+
+    /// An operator's assessment counts on any entry, so a failed one ends a
+    /// pass from any entry too.
+    #[rstest]
+    #[case::another_type(dual("P28A", 1))]
+    #[case::no_designator(dual("ZZZZ", 1))]
+    #[case::a_simulator(dual_session(1))]
+    fn an_operators_assessment_passed_or_failed_counts_on_any_entry(#[case] on: EntryParts) {
+        let circuit = |outcome| operators(SoloFlightKind::CircuitTraining, outcome);
+        let mut student = Student::default();
+        student.assess(on.clone(), 1, circuit(CheckOutcome::Passed));
+        assert!(student.is_met(CIRCUIT));
+
+        let mut student = Student::ready();
+        student.assess(on, 1, circuit(CheckOutcome::Failed));
+        assert_eq!(student.not_met(), [CIRCUIT]);
     }
 
     /// The answers a host opens the form with are the current questions'

@@ -648,10 +648,17 @@ readings, the owner's where au-casa#178 records them:
   and from the day of the check, that day included.
 - **The 30 days** are the check's own and the 29 after it, as the kernel's
   `EventWindow` counts them for reg 61.395.
-- **A pass stands after a later failure**, for the dual flight check and for
-  the operator's assessment, which never expires, as reg 61.1225(4) asks for
-  it before the first solo flight of its kind. Each one's note says so, and to
-  ask the instructor before flying solo.
+- **A later failure ends an earlier pass**, as the owner decided on
+  au-casa#178. This goes further than the regulations' words, and each
+  requirement's note says so. A failed dual flight check ends a pass in the
+  same type (the same designator) only, and ends none when a pass on its entry
+  would not have counted (`ZZZZ`, or not dual flight). A failed operator's
+  assessment ends a pass for the same kind of solo flight only, whatever its
+  entry, as a pass counts on any. A pass and a failure on one day count as
+  failed, as entries on one day have no order. The 3 hours still count from
+  the last check passed, whether or not a failure has ended it.
+- **The operator's assessment** never expires, as reg 61.1225(4) asks for it
+  before the first solo flight of its kind.
 
 Left out: the holder of a recreational pilot licence, who can be a student
 pilot too (reg 61.112(2)); the exceptions to the 3 hours (reg 61.115(2) and
