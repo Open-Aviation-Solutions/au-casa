@@ -178,12 +178,28 @@ pub(super) fn totals(casa: &Casa, logbook: &Logbook, range: DateRange) -> Vec<Au
     .map(|((id, part_of), name, minutes)| AuthorityTotal {
         id: TermId::new(id),
         name: name.to_owned(),
-        // A sum more than a duration can hold is held at the most it can.
-        time: FlightDuration::new(i64::try_from(minutes).unwrap_or(i64::MAX))
-            .expect("not negative"),
+        time: duration(minutes),
         part_of: part_of.map(TermId::new),
     })
     .collect()
+}
+
+/// The solo flight time of the entries dated in `range`, as [`totals`] counts
+/// it, for the limit of reg 61.115(1)(b).
+pub(super) fn solo_flight_time(casa: &Casa, logbook: &Logbook, range: DateRange) -> FlightDuration {
+    let mut solo = Total::<SoloFlightTime>::new(range);
+    run(
+        casa,
+        &logbook.entries,
+        &mut [&mut solo as &mut dyn EntryAccumulator],
+    );
+    duration(solo.total())
+}
+
+/// `minutes` as a duration: a sum more than one can hold is held at the most
+/// it can.
+fn duration(minutes: u64) -> FlightDuration {
+    FlightDuration::new(i64::try_from(minutes).unwrap_or(i64::MAX)).expect("not negative")
 }
 
 #[cfg(test)]

@@ -36,6 +36,7 @@ mod privileges;
 mod questions;
 mod ratings_and_endorsements;
 mod stored;
+mod student_pilot;
 #[cfg(test)]
 mod test_support;
 #[cfg(test)]
@@ -57,7 +58,7 @@ use logbook_shared_kernel::{
     DateRange, Entry, EntryField, Grant, HeldMedical, LicenceProblem, LicenceTitleId,
     LicenceTitleTerm, LicensingAuthority, Logbook, MedicalCaution, MedicalTerm, MigrationRefused,
     Privilege, PrivilegeId, Problem, ProblemAt, ProblemKind, Questions, RatingRequirement, Record,
-    ReferenceNumberTerm, Requirement, RequirementId, Subject, Term, TermId,
+    ReferenceNumberTerm, Requirement, RequirementId, StudentPilotPrivilege, Subject, Term, TermId,
 };
 use time::Date;
 
@@ -427,6 +428,36 @@ impl LicensingAuthority for Casa {
     /// `under-the-ifr|aeroplane`).
     fn privileges_for(&self, held: &BTreeSet<TermId>) -> Vec<Privilege> {
         privileges::privileges_for(held)
+    }
+
+    /// "Solo flight as a student pilot" (reg 61.112(1)), for a person who
+    /// holds no pilot licence, in two parts, each a kind of solo flight reg
+    /// 61.1225(5) lists: circuit training, and between an aerodrome and its
+    /// flight training area. Both rest on an ARN and an age of at least 15
+    /// (reg 61.113(1)), a class 1 or class 2 medical certificate in force (reg
+    /// 61.114(2)), a dual flight check passed within the previous 30 days in
+    /// the same type of aircraft and less than 3 hours of solo flight time
+    /// since the last one passed (reg 61.115(1)), and each on the operator's
+    /// assessment for its kind (reg 61.1225(4)). It always says that a flight
+    /// instructor approves and supervises each flight (reg 61.112(1)(c),
+    /// (3)). See `logbook::student_pilot`. The holder of a recreational pilot
+    /// licence, who can be a student pilot too (reg 61.112(2)), is left out.
+    fn student_pilot_privileges(
+        &self,
+        reference_number: Option<&str>,
+        date_of_birth: Option<Date>,
+        medicals: &[HeldMedical],
+        logbook: &Logbook,
+        as_of: Date,
+    ) -> Vec<StudentPilotPrivilege> {
+        vec![student_pilot::solo_flight(
+            self,
+            reference_number,
+            date_of_birth,
+            medicals,
+            logbook,
+            as_of,
+        )]
     }
 
     /// Each of [`requirements`](LicensingAuthority::requirements)' results

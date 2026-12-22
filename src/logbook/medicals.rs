@@ -102,8 +102,9 @@ pub(super) fn medical_in_force(held: &HeldMedical, _privilege: &PrivilegeId, on:
     in_force(held, on)
 }
 
-/// `medical_in_force`'s rule, which no privilege changes.
-fn in_force(held: &HeldMedical, on: Date) -> bool {
+/// `medical_in_force`'s rule, which no privilege changes, and which a student
+/// pilot's medical requirement (reg 61.114) reads too.
+pub(super) fn in_force(held: &HeldMedical, on: Date) -> bool {
     held.authority == casa()
         && [CLASS_1, CLASS_2].contains(&held.medical.as_str())
         && held
