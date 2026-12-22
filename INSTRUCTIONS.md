@@ -634,11 +634,12 @@ readings, the owner's where au-casa#178 records them:
   dual flight check counts only for the type it was in. One recorded as `ZZZZ`
   is left out of the kernel's `result` as well as `by_type`, so that the
   requirement is never met with no type listed, and the requirement's note
-  says why. So is a check on an entry that is not dual flight, a session among
-  them, by the rule `problems_for` refuses it by. A generic designator, such
-  as `GLID`, covers many types: a check recorded under it is counted and
-  listed, as au-casa#178 leaves out only `ZZZZ`, and the note says it counts
-  only for the actual type it was in.
+  says such a check can't be relied on. So is a check on an entry that is not
+  dual flight, a session among them, by the rule `problems_for` refuses it by.
+  A generic designator, such as `GLID`, covers many types: a check recorded
+  under it is counted and listed, as au-casa#178 leaves out only `ZZZZ`, though
+  it counts only for the actual type it was in, and the note says it can't be
+  relied on.
 - **The last check** the 3 hours count from (reg 61.115(1)(b)) is the last
   passed in any type, as the paragraph names none, so one recorded as `ZZZZ`
   starts them again although it does not count for paragraph (a). One in a
@@ -649,10 +650,10 @@ readings, the owner's where au-casa#178 records them:
 - **The 30 days** are the check's own and the 29 after it, as the kernel's
   `EventWindow` counts them for reg 61.395.
 - **A later failure ends an earlier pass**, as the owner decided on
-  au-casa#178. This goes further than the regulations' words, and each
-  requirement's note says so. A failed dual flight check ends a pass in the
-  same type (the same designator) only, and ends none when a pass on its entry
-  would not have counted (`ZZZZ`, or not dual flight). A failed operator's
+  au-casa#178. This goes further than the regulations' words; each
+  requirement's note says only to pass another (au-casa#185). A failed dual
+  flight check ends a pass in the same type (the same designator) only, and
+  ends none when a pass on its entry would not have counted (`ZZZZ`, or not dual flight). A failed operator's
   assessment ends a pass for the same kind of solo flight only, whatever its
   entry, as a pass counts on any. A pass and a failure on one day count as
   failed, as entries on one day have no order. The 3 hours still count from
@@ -660,9 +661,15 @@ readings, the owner's where au-casa#178 records them:
 - **The operator's assessment** never expires, as reg 61.1225(4) asks for it
   before the first solo flight of its kind.
 
+**A requirement's note** is for the pilot: what to do or what isn't counted,
+not why, in about 50 words at most (au-casa#185). The reasons and the
+regulation's full conditions go in the doc comment of the requirement's
+function, and in the readings above.
+
 Left out: the holder of a recreational pilot licence, who can be a student
 pilot too (reg 61.112(2)); the exceptions to the 3 hours (reg 61.115(2) and
-(3)) and the medicals not listed (see "Medicals"), which the notes give; and
+(3)), which the note on the 3 hours points to, and the medicals not listed
+(see "Medicals"), which the medical's note gives; and
 the instructor's approval and supervision (reg 61.112(1)(c), (3)), which
 `records_cannot_show` gives.
 

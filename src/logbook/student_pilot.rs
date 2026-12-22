@@ -228,12 +228,20 @@ fn medical(medicals: &[HeldMedical], as_of: Date) -> StudentPilotRequirement {
 /// A check recorded as `ZZZZ` is in no type that can be told from another, so
 /// it is left out of `result` as well as `by_type` (the owner, on
 /// au-casa#178), and the two agree: `result` is current exactly when a type is
-/// listed.
+/// listed. Nor does one on an entry that is not dual flight count, a session in
+/// a simulator among them, as the check is done in flight
+/// ([`Assessed::dual_flight_checks`]).
+///
+/// A generic designator, such as `GLID` (a glider with no designator of its
+/// own), covers many types. A check recorded under it is counted and listed, as
+/// au-casa#178 leaves out only `ZZZZ`, but it was in one actual type and does
+/// not count for another, so the note says it can't be relied on.
 ///
 /// A failed check ends each pass in its own type that is not after it
 /// ([`stands`]), and none in another type. The regulation does not say so: the
-/// owner decided it, on au-casa#178. A failed check that would not have
-/// counted as a pass ends none.
+/// owner decided it, on au-casa#178. So a pass and a failure on one day count
+/// as failed, and a check passed on a later day counts again. A failed check
+/// that would not have counted as a pass ends none.
 fn dual_flight_check(assessed: &Assessed) -> StudentPilotRequirement {
     let mut last_failed: BTreeMap<&str, Date> = BTreeMap::new();
     for (assessment, aircraft_type) in assessed.dual_flight_checks(CheckOutcome::Failed) {
@@ -278,15 +286,9 @@ fn dual_flight_check(assessed: &Assessed) -> StudentPilotRequirement {
         },
     )
     .with_note(
-        "A check counts only for the actual type of aircraft it was in. A designator such as GLID \
-         (a glider with no designator of its own) covers many types, so a check listed under it \
-         doesn't count for another of them. A check in an aircraft recorded as ZZZZ (no ICAO type \
-         designator) isn't counted at all, nor is one in a simulator or on any other entry that \
-         isn't dual flight, as the check is done in flight. Failing a check ends any earlier pass \
-         in the same type of aircraft (one with the same designator), though the regulation \
-         doesn't say so in so many words, and a pass and a failure on the same day count as \
-         failed. A check passed on a later day counts again. A failed check of a sort that isn't \
-         counted ends no pass.",
+        "The check must be in the same type of aircraft you'll fly solo. If you fail a later \
+         check in that type, you need to pass another. Checks in a simulator, or in an aircraft \
+         with no type designator of its own (such as ZZZZ or GLID), can't be relied on here.",
     )
 }
 
@@ -303,8 +305,16 @@ fn dual_flight_check(assessed: &Assessed) -> StudentPilotRequirement {
 /// not change the 3 hours: they count from the last check passed, whether or
 /// not that pass still stands for paragraph (a) (the owner, there too).
 ///
-/// Subregulation (3)(a), for the holder of a recreational pilot licence, is
-/// left out of the note, as this is for a pilot with no licence.
+/// Subregulations (2) and (3) take the limit off some students, which is not
+/// checked: the note sends the pilot to their instructor. Under (2), a student
+/// "enrolled in an integrated training course". Under (3), one undergoing
+/// training, conducted by a Part 141 operator, for a private or commercial
+/// pilot licence with a rating for the aircraft's category, who either (a)
+/// holds a recreational pilot licence with such a rating, or (b) has the
+/// operator's written certification that it is satisfied the student is
+/// competent to safely conduct a solo flight in an aircraft of that category,
+/// and has met the competency standards for a recreational pilot licence with a
+/// rating for it. (3)(a) is for a licence holder, whom this privilege is not for.
 fn solo_time(casa: &Casa, assessed: &Assessed, logbook: &Logbook) -> StudentPilotRequirement {
     let since = assessed
         .dual_flight_checks(CheckOutcome::Passed)
@@ -331,13 +341,10 @@ fn solo_time(casa: &Casa, assessed: &Assessed, logbook: &Logbook) -> StudentPilo
         }),
     )
     .with_note(
-        "A check in any type of aircraft starts the 3 hours again, and a solo flight on the day \
-         of the check counts towards them. The limit doesn't apply to a student enrolled in an \
-         integrated training course (reg 61.115(2)), or to one training with a Part 141 operator \
-         for a private or commercial pilot licence with the rating for the category of aircraft, \
-         if the operator certifies in writing that the student is competent to safely conduct a \
-         solo flight in that category and has met the competency standards for a recreational \
-         pilot licence with that rating (reg 61.115(3)).",
+        "Passing a dual flight check in any type of aircraft starts the 3 hours again. Solo \
+         flights on the day of the check count towards them. The limit doesn't apply to some \
+         students on integrated courses or training with a Part 141 operator: ask your \
+         instructor (reg 61.115(2) and (3)).",
     )
 }
 
@@ -348,7 +355,8 @@ fn solo_time(casa: &Casa, assessed: &Assessed, logbook: &Logbook) -> StudentPilo
 ///
 /// One failed ends each pass for its own kind of flight that is not after it
 /// ([`stands`]), and none for the other kind. The regulation does not say so:
-/// the owner decided it, on au-casa#178.
+/// the owner decided it, on au-casa#178. So a pass and a failure on one day
+/// count as failed, and one passed on a later day counts again.
 fn operators_assessment(kind: SoloFlightKind, assessed: &Assessed) -> StudentPilotRequirement {
     let check_type = CheckType::OperatorSoloFlightAssessment;
     let last_failed = assessed
@@ -397,11 +405,7 @@ fn operators_assessment(kind: SoloFlightKind, assessed: &Assessed) -> StudentPil
             })),
         },
     )
-    .with_note(
-        "Failing an assessment ends any earlier pass for the same kind of solo flight, though the \
-         regulation doesn't say so in so many words, and a pass and a failure on the same day \
-         count as failed. An assessment passed on a later day counts again.",
-    )
+    .with_note("If you fail an assessment for this kind of solo flight, you need to pass another.")
 }
 
 #[cfg(test)]
@@ -846,11 +850,9 @@ mod tests {
         assert_eq!(student.time(), (last_passed.min().map(ago), 30, 150));
         let note = student.requirement(CHECK).note.unwrap();
         for words in [
-            "such as GLID",
-            "covers many types",
-            "ends any earlier pass in the same type of aircraft",
-            "the regulation doesn't say so",
-            "a pass and a failure on the same day count as failed",
+            "such as ZZZZ or GLID",
+            "can't be relied on here",
+            "If you fail a later check in that type, you need to pass another",
         ] {
             assert!(note.contains(words), "{words}");
         }
@@ -927,7 +929,10 @@ mod tests {
         assert_eq!(student.time(), (Some(ago(5)), solo, left));
         assert_eq!(student.is_met(SOLO_TIME), met);
         let note = student.requirement(SOLO_TIME).note.unwrap();
-        assert!(note.contains("61.115(2)") && note.contains("61.115(3)"));
+        assert!(note.starts_with(
+            "Passing a dual flight check in any type of aircraft starts the 3 hours again."
+        ));
+        assert!(note.contains("reg 61.115(2) and (3)"));
     }
 
     /// Solo flight time in any aircraft, from the day of the last check in
@@ -978,13 +983,9 @@ mod tests {
         student.assess(dual("C172", 10), 10, failed);
         assert_eq!(student.not_met(), [own]);
         let note = student.requirement(own).note.unwrap();
-        for words in [
-            "ends any earlier pass for the same kind of solo flight",
-            "the regulation doesn't say so",
-            "a pass and a failure on the same day count as failed",
-        ] {
-            assert!(note.contains(words), "{words}");
-        }
+        assert!(note.contains(
+            "If you fail an assessment for this kind of solo flight, you need to pass another"
+        ));
     }
 
     /// As for the dual flight check, by the day and not the order recorded.
