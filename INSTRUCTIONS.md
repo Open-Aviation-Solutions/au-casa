@@ -684,16 +684,17 @@ from another authority is not seen, as `held` has CASA's titles alone: the host
 checks for one. The readings:
 
 - **The hours** (reg 61.475(2)(d)) are of flights in an aircraft known to be an
-  aeroplane: no session, no other category. Flight time as pilot (reg 61.080) is
-  every capacity but the two that a person with no pilot licence cannot have:
-  pilot in command under supervision, which needs one (reg 61.095(1)(a)), and
-  co-pilot, as reg 61.112(1) authorises them to pilot an aircraft only in
-  flight training, on a flight test or solo under supervision. Dual flight is,
-  of these, the entries with dual instruction as the capacity, and solo flight
-  time those whose pilot was the sole occupant. **Known limit:** a touring motor
-  glider operated under Part 91 is an aeroplane for Part 61 (reg 61.025), but
-  `classify` puts every glider in the registered sailplane category, so its time
-  is not counted, nor is a flight test in one: the cautious error.
+  aeroplane: no session, no other category, and no type with no description.
+  Flight time as pilot (reg 61.080) is every capacity but the two that a person
+  with no pilot licence cannot have: pilot in command under supervision, which
+  needs one (reg 61.095(1)(a)), and co-pilot, as reg 61.112(1) authorises them
+  to pilot an aircraft only in flight training, on a flight test or solo under
+  supervision. Dual flight is, of these, the entries with dual instruction as
+  the capacity, and solo flight time those whose pilot was the sole occupant.
+  **Known limit:** a touring motor glider operated under Part 91 is an aeroplane
+  for Part 61 (reg 61.025), but `classify` puts every glider in the registered
+  sailplane category, so its time is not counted, nor is a flight test in one:
+  the cautious error.
 - **What the pilot records as met** (`recordable_requirements`) does not expire.
   General English language proficiency is dated the day the whole requirement
   was met, not the day of a test (reg 61.265(1)(b)).

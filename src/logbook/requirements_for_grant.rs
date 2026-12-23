@@ -119,11 +119,7 @@ pub(super) fn recreational_aeroplane(
             completed.as_pilot,
             FLIGHT_TIME_HOURS,
         )
-        .with_note(
-            "Sessions in a simulator, flights in other categories of aircraft, and time as \
-             co-pilot or as pilot in command under supervision aren't counted. Nor is a flight \
-             in an aircraft type with no description: describe the type on the entry.",
-        ),
+        .with_note("Simulator sessions and flights in other aircraft categories are not counted."),
         hours(
             "61.475(2)(d)(i)",
             "61.475(2)(d)(i)|aeroplane",
@@ -706,7 +702,10 @@ mod tests {
         assert_eq!(applicant.minutes(), [24 * 60, 19 * 60, 5 * 60]);
         let row = applicant.row(FLIGHT_TIME);
         assert!(!row.result.is_met());
-        assert!(row.note.unwrap().contains("co-pilot"));
+        assert_eq!(
+            row.note.as_deref(),
+            Some("Simulator sessions and flights in other aircraft categories are not counted.")
+        );
     }
 
     #[rstest]
