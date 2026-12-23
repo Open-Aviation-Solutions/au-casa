@@ -112,8 +112,7 @@ pub(super) fn recreational_aeroplane(
         )
         .with_note(
             "Sessions in a simulator, flights in other categories of aircraft, and time as \
-             pilot in command under supervision, which needs a pilot licence (reg \
-             61.095(1)(a)), aren't counted.",
+             co-pilot or as pilot in command under supervision aren't counted.",
         ),
         hours(
             "61.475(2)(d)(i)",
@@ -619,7 +618,7 @@ mod tests {
     #[case::a_multi_engine_aeroplane(dual(flown("e", ago(1), "PA44")), [60, 60, 0])]
     #[case::pilot_in_command_not_solo(aeroplane("e", ago(1)), [60, 0, 0])]
     #[case::co_pilot(
-        EntryParts { capacity: Capacity::CoPilot, ..aeroplane("e", ago(1)) }, [60, 0, 0]
+        EntryParts { capacity: Capacity::CoPilot, ..aeroplane("e", ago(1)) }, [0; 3]
     )]
     #[case::pilot_in_command_under_supervision(
         EntryParts {
@@ -641,6 +640,24 @@ mod tests {
         applicant.log(60, parts);
         let [as_pilot, dual, solo] = added;
         assert_eq!(applicant.minutes(), [as_pilot + 1, dual, solo + 1]);
+    }
+
+    /// Nobody with no pilot licence flies as co-pilot (reg 61.112(1)), so its
+    /// time doesn't make up the 25 hours.
+    #[test]
+    fn co_pilot_time_does_not_reach_the_hours() {
+        let mut applicant = Applicant::soloed();
+        applicant.log(19 * 60, dual(aeroplane("e", ago(8))));
+        applicant.log(5 * 60 - 1, solo(aeroplane("e", ago(7))));
+        let co_pilot = EntryParts {
+            capacity: Capacity::CoPilot,
+            ..aeroplane("e", ago(6))
+        };
+        applicant.log(60, co_pilot);
+        assert_eq!(applicant.minutes(), [24 * 60, 19 * 60, 5 * 60]);
+        let row = applicant.row(FLIGHT_TIME);
+        assert!(!row.result.is_met());
+        assert!(row.note.unwrap().contains("co-pilot"));
     }
 
     #[rstest]

@@ -198,14 +198,21 @@ pub(super) fn solo_flight_time(casa: &Casa, logbook: &Logbook, range: DateRange)
 }
 
 /// A flight's time in an aeroplane, as pilot (reg 61.080), of a person who
-/// holds no pilot licence. That is every capacity an entry records but pilot in
-/// command under supervision, which only the holder of a pilot licence has
-/// (reg 61.095(1)(a)). A session is not flight time, and is not counted.
+/// holds no pilot licence. That is every capacity an entry records but two,
+/// which such a person cannot have. Pilot in command under supervision is only
+/// for one who "holds a pilot licence" (reg 61.095(1)(a)). Co-pilot is only in
+/// an aircraft that "must be flown with a flight crew of at least 2 pilots"
+/// (reg 61.085), and reg 61.112(1) authorises them to pilot an aircraft only
+/// in flight training, on a flight test or solo under supervision. A session is
+/// not flight time, and is not counted.
 struct AeroplaneFlight;
 impl Measure for AeroplaneFlight {
     fn measure(entry: &Entry) -> u64 {
         let counts = is_aircraft_of_category(entry, AircraftCategory::Aeroplane)
-            && entry.capacity() != Capacity::PilotInCommandUnderSupervision;
+            && !matches!(
+                entry.capacity(),
+                Capacity::CoPilot | Capacity::PilotInCommandUnderSupervision
+            );
         flight_time_if(entry, counts)
     }
 }
