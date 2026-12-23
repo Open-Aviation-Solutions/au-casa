@@ -32,7 +32,7 @@ use time::Date;
 use super::assessment_information::CHECK_TYPE;
 use super::guards::is_aircraft_of_category;
 use super::licence_titles::holds_pilot_licence;
-use super::student_pilot::{is_at_least, never_expiring, Assessed};
+use super::student_pilot::{birthday, is_at_least, never_expiring, Assessed};
 use super::totals::aeroplane_flight_time;
 use super::{AssessedPurpose, Casa, CheckOutcome, CheckPurpose, CheckType};
 use crate::aircraft::AircraftCategory;
@@ -92,14 +92,22 @@ pub(super) fn recreational_aeroplane(
         return None;
     }
     // The first day it was met, by `as_of`.
-    let recorded = |id| {
-        let date = requirements_met
+    let met_on = |id| {
+        requirements_met
             .iter()
             .filter(|met| met.id.as_str() == id && met.date <= as_of)
             .map(|met| met.date)
-            .min();
-        RequirementResult::recordable(TermId::new(id), date)
+            .min()
     };
+    let recorded = |id| RequirementResult::recordable(TermId::new(id), met_on(id));
+    let needed_by_the_test = [
+        (
+            "your 16th birthday",
+            birthday(MINIMUM_AGE_YEARS, date_of_birth),
+        ),
+        ("the examination", met_on(EXAMINATION)),
+        ("general English", met_on(GENERAL_ENGLISH)),
+    ];
     let requirements = vec![
         age(date_of_birth, as_of),
         hours(
@@ -153,7 +161,7 @@ pub(super) fn recreational_aeroplane(
             GENERAL_ENGLISH_REGULATION,
             recorded(GENERAL_ENGLISH),
         ),
-        flight_test(&Assessed::by(as_of, logbook)),
+        flight_test(&Assessed::by(as_of, logbook), &needed_by_the_test),
     ];
     Some(RequirementsForGrant::new(
         RequirementsForGrantId::new("recreational-aeroplane"),
@@ -211,20 +219,24 @@ fn hours(
 /// passed for that licence, whatever else it was for; a session does not.
 ///
 /// One passed never expires, and one failed, before or after, ends nothing:
-/// the regulation asks only that it was passed. An applicant not
-/// eligible to take the test when they took it (reg 61.235) is "taken not to
-/// have passed" it (reg 61.240), which the records cannot show, so the note
-/// says it.
+/// the regulation asks only that it was passed.
+///
+/// An applicant not eligible to take the test when they took it (reg 61.235)
+/// is "taken not to have passed" it (reg 61.240). The records can show a doubt
+/// of that, where the test is dated before a day in `needed`, but not whether
+/// the test was early or a date is wrong. So the test still counts, and the
+/// note names the dates (the architect, on au-casa#187). The hours by the day
+/// of the test (reg 61.235(2)(a)(iv)) are not worked out.
 ///
 /// `answers` says only that an assessment is a flight test: which licence it
 /// was for is stored with that purpose's outcome, so naming the licence would
 /// name a pass too, and miss a test that was also for a class rating.
-fn flight_test(assessed: &Assessed) -> RequirementForGrant {
+fn flight_test(assessed: &Assessed, needed: &[(&str, Option<Date>)]) -> RequirementForGrant {
     let purpose = AssessedPurpose {
         purpose: CheckPurpose::RecreationalPilotLicence,
         outcome: CheckOutcome::Passed,
     };
-    let passed = assessed
+    let passed: Vec<_> = assessed
         .assessments
         .iter()
         .filter(|(_, entry, information)| {
@@ -232,7 +244,9 @@ fn flight_test(assessed: &Assessed) -> RequirementForGrant {
                 && information.check_purposes.contains(&purpose)
                 && is_aircraft_of_category(entry, AircraftCategory::Aeroplane)
         })
-        .map(|&(assessment, _, _)| assessment);
+        .map(|&(assessment, _, _)| assessment)
+        .collect();
+    let dates: Vec<_> = passed.iter().map(|test| test.date).collect();
     RequirementForGrant::new(
         RequirementId::new("61.475(2)(c)|aeroplane"),
         "Flight test",
@@ -240,17 +254,52 @@ fn flight_test(assessed: &Assessed) -> RequirementForGrant {
          passed in an aeroplane",
         "61.475(2)(c)",
         RequirementResult::Assessment {
-            result: never_expiring(passed, assessed.as_of),
+            result: never_expiring(passed.into_iter(), assessed.as_of),
             by_type: Vec::new(),
             answers: AuthoritySpecificInformation::new(json!({
                 CHECK_TYPE: CheckType::FlightTest.as_str(),
             })),
         },
     )
-    .with_note(
+    .with_note(early_test_note(&dates, needed).unwrap_or_else(|| {
         "A test in a simulator isn't counted. You must be eligible for the test on the day you \
-         take it, or you're taken not to have passed (regs 61.235 and 61.240).",
-    )
+         take it, or you're taken not to have passed (regs 61.235 and 61.240)."
+            .to_owned()
+    }))
+}
+
+/// The note when the last of the flight tests `passed` is dated before a day in
+/// `needed`, each with its name. The last is the one to look at: when it is
+/// before none of them it settles the matter, and when it is before one, so is
+/// every earlier test.
+fn early_test_note(passed: &[Date], needed: &[(&str, Option<Date>)]) -> Option<String> {
+    let test = *passed.iter().max()?;
+    let later: Vec<String> = needed
+        .iter()
+        .filter_map(|&(name, day)| Some((name, day.filter(|&day| test < day)?)))
+        .map(|(name, day)| format!("{name} ({})", in_words(day)))
+        .collect();
+    let (last, others) = later.split_last()?;
+    let (named, check) = if others.is_empty() {
+        (last.clone(), "both dates")
+    } else {
+        (format!("{} and {last}", others.join(", ")), "each date")
+    };
+    let which = if passed.len() > 1 {
+        "The last flight test you passed"
+    } else {
+        "Your flight test"
+    };
+    Some(format!(
+        "{which} is dated {}, before {named}. You must be eligible on the day of the test, or \
+         you're taken not to have passed (regs 61.235 and 61.240). Check {check}.",
+        in_words(test)
+    ))
+}
+
+/// A date as a note gives it: "1 December 2026".
+fn in_words(date: Date) -> String {
+    format!("{} {} {}", date.day(), date.month(), date.year())
 }
 
 #[cfg(test)]
@@ -723,6 +772,105 @@ mod tests {
         let (result, _) = applicant.test();
         assert_eq!(result.expiry, met.then_some(Expiry::Never));
         assert_eq!(result.qualifying_assessments.len(), usize::from(met));
+    }
+
+    const GENERAL_NOTE: &str =
+        "A test in a simulator isn't counted. You must be eligible for the test on the day you \
+         take it, or you're taken not to have passed (regs 61.235 and 61.240).";
+
+    /// The flight test's note, which leaves the row met.
+    fn test_note(applicant: &Applicant) -> String {
+        let row = applicant.row(TEST);
+        assert!(row.result.is_met());
+        row.note.unwrap()
+    }
+
+    /// An applicant who passed a flight test 10 days ago, on 13 December 2026.
+    fn tested_10_days_ago() -> Applicant {
+        let mut applicant = Applicant::soloed();
+        applicant.tested(aeroplane("e", ago(10)), 10, &[RPL_PASSED]);
+        applicant
+    }
+
+    /// The architect's decision on au-casa#187: a flight test dated before one
+    /// of these is still counted, and the note names both dates.
+    #[rstest]
+    #[case::birthday(|on: Date| Applicant {
+        born: Some(on.replace_year(on.year() - 16).unwrap()),
+        ..Applicant::default()
+    }, "your 16th birthday")]
+    #[case::examination(|on| Applicant {
+        met: vec![RequirementMet::new(TermId::new(EXAMINATION), on)],
+        ..Applicant::default()
+    }, "the examination")]
+    #[case::general_english(|on| Applicant {
+        met: vec![RequirementMet::new(TermId::new(GENERAL_ENGLISH), on)],
+        ..Applicant::default()
+    }, "general English")]
+    fn a_flight_test_dated_before_what_it_needs_says_so(
+        #[case] with: fn(Date) -> Applicant,
+        #[case] named: &str,
+    ) {
+        let note = |on| {
+            test_note(&Applicant {
+                logbook: tested_10_days_ago().logbook,
+                ..with(on)
+            })
+        };
+        assert_eq!(note(date!(2026 - 12 - 12)), GENERAL_NOTE);
+        assert_eq!(note(date!(2026 - 12 - 13)), GENERAL_NOTE);
+        assert_eq!(
+            note(date!(2026 - 12 - 14)),
+            format!(
+                "Your flight test is dated 13 December 2026, before {named} (14 December 2026). \
+                 You must be eligible on the day of the test, or you're taken not to have passed \
+                 (regs 61.235 and 61.240). Check both dates."
+            )
+        );
+    }
+
+    #[test]
+    fn each_date_that_a_flight_test_is_before_is_named() {
+        let mut applicant = tested_10_days_ago();
+        applicant.record(EXAMINATION, 9);
+        applicant.record(GENERAL_ENGLISH, 2);
+        assert_eq!(
+            test_note(&applicant),
+            "Your flight test is dated 13 December 2026, before the examination (14 December \
+             2026) and general English (21 December 2026). You must be eligible on the day of the \
+             test, or you're taken not to have passed (regs 61.235 and 61.240). Check each date."
+        );
+        applicant.born = Some(date!(2010 - 12 - 15));
+        assert!(test_note(&applicant).contains(
+            "before your 16th birthday (15 December 2026), the examination (14 December 2026) \
+             and general English (21 December 2026)."
+        ));
+    }
+
+    /// The row rests on the last flight test passed, so a later one with no
+    /// such doubt settles it, and one that doesn't count settles nothing.
+    #[test]
+    fn a_later_flight_test_that_agrees_with_the_dates_settles_it() {
+        let mut applicant = tested_10_days_ago();
+        applicant.record(EXAMINATION, 5);
+        let failed = (CheckPurpose::RecreationalPilotLicence, CheckOutcome::Failed);
+        applicant.tested(aeroplane("e", ago(1)), 1, &[failed]);
+        applicant.tested(session(1), 1, &[RPL_PASSED]);
+        assert!(test_note(&applicant).starts_with("Your flight test is dated 13 December 2026,"));
+        applicant.tested(aeroplane("e", ago(8)), 8, &[RPL_PASSED]);
+        assert!(test_note(&applicant).starts_with(
+            "The last flight test you passed is dated 15 December 2026, before the examination \
+             (18 December 2026)."
+        ));
+        applicant.tested(aeroplane("e", ago(5)), 5, &[RPL_PASSED]);
+        assert_eq!(test_note(&applicant), GENERAL_NOTE);
+    }
+
+    #[test]
+    fn with_no_flight_test_passed_the_general_note_stands() {
+        let mut applicant = Applicant::soloed();
+        applicant.record(EXAMINATION, 5);
+        assert_eq!(applicant.row(TEST).note.as_deref(), Some(GENERAL_NOTE));
     }
 
     #[test]

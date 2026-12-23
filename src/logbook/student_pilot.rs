@@ -195,12 +195,15 @@ fn age(date_of_birth: Option<Date>, as_of: Date) -> StudentPilotRequirement {
 }
 
 /// Whether a person is at least `years` old on `as_of`; not, with no date of
-/// birth recorded. One born on 29 February reaches an age on 1 March in a year
-/// with no 29 February.
+/// birth recorded.
 pub(super) fn is_at_least(years: i32, date_of_birth: Option<Date>, as_of: Date) -> bool {
-    date_of_birth
-        .and_then(|born| months_on(born, years * 12))
-        .is_some_and(|birthday| birthday <= as_of)
+    birthday(years, date_of_birth).is_some_and(|birthday| birthday <= as_of)
+}
+
+/// The day a person reaches `years` old, which for one born on 29 February is
+/// 1 March in a year with no 29 February.
+pub(super) fn birthday(years: i32, date_of_birth: Option<Date>) -> Option<Date> {
+    months_on(date_of_birth?, years * 12)
 }
 
 /// Reg 61.114(2)(a): the student pilot "holds a class 1 or 2 medical
