@@ -7,14 +7,15 @@
 //! capacity, by day and night, instrument time) are not CASA's, and are
 //! not here.
 
-use icao_shared_kernel::FlightDuration;
+use icao_shared_kernel::{Capacity, FlightDuration};
 use logbook_shared_kernel::{
     run, AuthorityTotal, DateRange, Entry, EntryAccumulator, Logbook, Measure, Subject, TermId,
     Total,
 };
+use time::Date;
 
 use crate::aircraft::{AircraftCategory, AircraftClassRating};
-use crate::logbook::guards::{is_category, is_class_rating};
+use crate::logbook::guards::{is_aircraft_of_category, is_category, is_class_rating};
 use crate::logbook::{category_id, class_id, information, Casa};
 
 /// An entry's flight time, in minutes, when `counts`; otherwise none.
@@ -196,6 +197,85 @@ pub(super) fn solo_flight_time(casa: &Casa, logbook: &Logbook, range: DateRange)
     duration(solo.total())
 }
 
+/// A flight's time in an aeroplane, as pilot (reg 61.080), of a person who
+/// holds no pilot licence. That is every capacity an entry records but two,
+/// which such a person cannot have. Pilot in command under supervision is only
+/// for one who "holds a pilot licence" (reg 61.095(1)(a)). Co-pilot is only in
+/// an aircraft that "must be flown with a flight crew of at least 2 pilots"
+/// (reg 61.085), and reg 61.112(1) authorises them to pilot an aircraft only
+/// in flight training, on a flight test or solo under supervision. A session is
+/// not flight time, and is not counted.
+struct AeroplaneFlight;
+impl Measure for AeroplaneFlight {
+    fn measure(entry: &Entry) -> u64 {
+        let counts = is_aircraft_of_category(entry, AircraftCategory::Aeroplane)
+            && !matches!(
+                entry.capacity(),
+                Capacity::CoPilot | Capacity::PilotInCommandUnderSupervision
+            );
+        flight_time_if(entry, counts)
+    }
+}
+
+/// The part of [`AeroplaneFlight`] that is "dual flight" (reg 61.010).
+struct AeroplaneDualFlight;
+impl Measure for AeroplaneDualFlight {
+    fn measure(entry: &Entry) -> u64 {
+        if entry.capacity() == Capacity::DualInstruction {
+            AeroplaneFlight::measure(entry)
+        } else {
+            0
+        }
+    }
+}
+
+/// The part of [`AeroplaneFlight`] that is [`SoloFlightTime`].
+struct AeroplaneSoloFlight;
+impl Measure for AeroplaneSoloFlight {
+    fn measure(entry: &Entry) -> u64 {
+        SoloFlightTime::measure(entry).min(AeroplaneFlight::measure(entry))
+    }
+}
+
+/// Flight time in aeroplanes of a person who holds no pilot licence, for reg
+/// 61.475(2)(d).
+pub(super) struct AeroplaneFlightTime {
+    pub as_pilot: FlightDuration,
+    /// Part of `as_pilot`.
+    pub dual: FlightDuration,
+    /// Part of `as_pilot`, and none of it `dual`.
+    pub solo: FlightDuration,
+}
+
+/// The flight time in aeroplanes of the entries dated up to `until`.
+pub(super) fn aeroplane_flight_time(
+    casa: &Casa,
+    logbook: &Logbook,
+    until: Date,
+) -> AeroplaneFlightTime {
+    let range = DateRange {
+        from: None,
+        until: Some(until),
+    };
+    let mut as_pilot = Total::<AeroplaneFlight>::new(range);
+    let mut dual = Total::<AeroplaneDualFlight>::new(range);
+    let mut solo = Total::<AeroplaneSoloFlight>::new(range);
+    run(
+        casa,
+        &logbook.entries,
+        &mut [
+            &mut as_pilot as &mut dyn EntryAccumulator,
+            &mut dual,
+            &mut solo,
+        ],
+    );
+    AeroplaneFlightTime {
+        as_pilot: duration(as_pilot.total()),
+        dual: duration(dual.total()),
+        solo: duration(solo.total()),
+    }
+}
+
 /// `minutes` as a duration: a sum more than one can hold is held at the most
 /// it can.
 fn duration(minutes: u64) -> FlightDuration {
@@ -204,10 +284,8 @@ fn duration(minutes: u64) -> FlightDuration {
 
 #[cfg(test)]
 mod tests {
-    use icao_shared_kernel::Capacity;
     use logbook_shared_kernel::{AircraftCharacteristic, EntryParts};
     use time::macros::date;
-    use time::Date;
 
     use super::*;
     use crate::logbook::test_support::{

@@ -4,7 +4,7 @@
 
 [package]
 name = "au-casa"
-version = "0.25.2"
+version = "0.26.0"
 edition = "2021"
 license = "MPL-2.0"
 description = "CASA (Australia) Part 61 rules that the ICAO-universal icao-shared-kernel leaves out: aircraft classification, simulator recognition, titles of licence and the rules for a pilot's logbook."
@@ -35,7 +35,7 @@ training = ["dep:training-shared-kernel", "dep:au-casa-competency-standards", "d
 # By caret range, not pinned exactly, so that one copy of each is built with
 # sibling country crates; see INSTRUCTIONS.md ("Purpose and scope").
 icao-shared-kernel = "^0.9"
-logbook-shared-kernel = { version = "^0.21.0", optional = true }
+logbook-shared-kernel = { version = "^0.22.0", optional = true }
 training-shared-kernel = { version = "^0.2.0", optional = true }
 au-casa-competency-standards = { version = "=0.1.0", optional = true }
 aircraft-type-descriptions = "^0.1.0"

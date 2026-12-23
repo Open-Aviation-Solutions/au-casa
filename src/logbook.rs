@@ -35,6 +35,7 @@ mod medicals;
 mod privileges;
 mod questions;
 mod ratings_and_endorsements;
+mod requirements_for_grant;
 mod stored;
 mod student_pilot;
 #[cfg(test)]
@@ -58,7 +59,8 @@ use logbook_shared_kernel::{
     DateRange, Entry, EntryField, Grant, HeldMedical, LicenceProblem, LicenceTitleId,
     LicenceTitleTerm, LicensingAuthority, Logbook, MedicalCaution, MedicalTerm, MigrationRefused,
     Privilege, PrivilegeId, Problem, ProblemAt, ProblemKind, Questions, RatingRequirement, Record,
-    ReferenceNumberTerm, Requirement, RequirementId, StudentPilotPrivilege, Subject, Term, TermId,
+    RecordableRequirement, ReferenceNumberTerm, Requirement, RequirementId, RequirementMet,
+    RequirementsForGrant, StudentPilotPrivilege, Subject, Term, TermId,
 };
 use time::Date;
 
@@ -458,6 +460,55 @@ impl LicensingAuthority for Casa {
             logbook,
             as_of,
         )]
+    }
+
+    /// The requirements for grant of a recreational pilot licence with the
+    /// aeroplane category rating (regs 61.475 and 61.160(b)(iii)), for a
+    /// person who holds no pilot licence (reg 61.010) and has solo flight time
+    /// in an aeroplane by `as_of`; none for any other. In reg 61.475's order
+    /// but for the hours, which come after the age: an age of at least 16, 25
+    /// hours of flight time as pilot of an aeroplane, including 20 of dual
+    /// flight and 5 of solo flight time, the aeronautical knowledge
+    /// examination, general English language proficiency, and the flight test.
+    /// The completed flight training is no row: `records_cannot_show` gives
+    /// it. The reference number and the medicals are not read.
+    ///
+    /// `held` has CASA's titles alone, so the holder of only another
+    /// authority's licence is answered as holding none: a host checks for such
+    /// a licence itself. The flight test's `answers` say only that an
+    /// assessment is a flight test, so those a host finds by them include
+    /// flight tests for other licences and for ratings; the row's `result`
+    /// counts only this licence's.
+    fn requirements_for_grant(
+        &self,
+        held: &BTreeSet<TermId>,
+        reference_number: Option<&str>,
+        date_of_birth: Option<Date>,
+        medicals: &[HeldMedical],
+        requirements_met: &[RequirementMet],
+        logbook: &Logbook,
+        as_of: Date,
+    ) -> Vec<RequirementsForGrant> {
+        let _ = (reference_number, medicals);
+        requirements_for_grant::recreational_aeroplane(
+            self,
+            held,
+            date_of_birth,
+            requirements_met,
+            logbook,
+            as_of,
+        )
+        .into_iter()
+        .collect()
+    }
+
+    /// The aeronautical knowledge examination for a recreational pilot licence
+    /// with the aeroplane category rating (reg 61.475(2)(a)), and general
+    /// English language proficiency (reg 61.265). Each has a stable id. Not
+    /// yet every one CASA has: the other licences' and ratings' examinations
+    /// and aviation English (reg 61.255) are not listed.
+    fn recordable_requirements(&self) -> Vec<RecordableRequirement> {
+        requirements_for_grant::recordable_requirements()
     }
 
     /// Each of [`requirements`](LicensingAuthority::requirements)' results

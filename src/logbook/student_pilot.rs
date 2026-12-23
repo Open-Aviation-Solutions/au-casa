@@ -91,13 +91,13 @@ fn part_name(kind: SoloFlightKind) -> &'static str {
 /// The assessments made by a day, passed or failed, each with its entry and
 /// its information. One whose entry is not in the logbook, which a host does
 /// not let happen, is left out.
-struct Assessed<'a> {
-    as_of: Date,
-    assessments: Vec<(&'a Assessment, &'a Entry, AssessmentInformation)>,
+pub(super) struct Assessed<'a> {
+    pub(super) as_of: Date,
+    pub(super) assessments: Vec<(&'a Assessment, &'a Entry, AssessmentInformation)>,
 }
 
 impl<'a> Assessed<'a> {
-    fn by(as_of: Date, logbook: &'a Logbook) -> Self {
+    pub(super) fn by(as_of: Date, logbook: &'a Logbook) -> Self {
         let entries: BTreeMap<&EntryId, &Entry> = logbook
             .entries
             .iter()
@@ -180,8 +180,7 @@ fn arn(reference_number: Option<&str>) -> StudentPilotRequirement {
     )
 }
 
-/// Reg 61.113(1)(b): the student pilot "is at least 15". One born on 29
-/// February is 15 on 1 March in a year with no 29 February.
+/// Reg 61.113(1)(b): the student pilot "is at least 15".
 fn age(date_of_birth: Option<Date>, as_of: Date) -> StudentPilotRequirement {
     StudentPilotRequirement::new(
         RequirementId::new("61.113(1)(b)"),
@@ -190,11 +189,21 @@ fn age(date_of_birth: Option<Date>, as_of: Date) -> StudentPilotRequirement {
         "61.113(1)(b)",
         RequirementResult::Pilot {
             detail: PilotDetail::DateOfBirth,
-            met: date_of_birth
-                .and_then(|born| months_on(born, MINIMUM_AGE_YEARS * 12))
-                .is_some_and(|birthday| birthday <= as_of),
+            met: is_at_least(MINIMUM_AGE_YEARS, date_of_birth, as_of),
         },
     )
+}
+
+/// Whether a person is at least `years` old on `as_of`; not, with no date of
+/// birth recorded.
+pub(super) fn is_at_least(years: i32, date_of_birth: Option<Date>, as_of: Date) -> bool {
+    birthday(years, date_of_birth).is_some_and(|birthday| birthday <= as_of)
+}
+
+/// The day a person reaches `years` old, which for one born on 29 February is
+/// 1 March in a year with no 29 February.
+pub(super) fn birthday(years: i32, date_of_birth: Option<Date>) -> Option<Date> {
+    months_on(date_of_birth?, years * 12)
 }
 
 /// Reg 61.114(2)(a): the student pilot "holds a class 1 or 2 medical
@@ -363,12 +372,9 @@ fn operators_assessment(kind: SoloFlightKind, assessed: &Assessed) -> StudentPil
         .operators_assessments(kind, CheckOutcome::Failed)
         .map(|assessment| assessment.date)
         .max();
-    let mut assessments: Vec<_> = assessed
+    let passed = assessed
         .operators_assessments(kind, CheckOutcome::Passed)
-        .filter(|assessment| stands(assessment, last_failed))
-        .map(|assessment| assessment.id.clone())
-        .collect();
-    assessments.sort();
+        .filter(|assessment| stands(assessment, last_failed));
     let (id, name) = match kind {
         SoloFlightKind::CircuitTraining => (
             "61.1225(4)|circuit-training-flight",
@@ -389,15 +395,7 @@ fn operators_assessment(kind: SoloFlightKind, assessed: &Assessed) -> StudentPil
         ),
         "61.1225(4)",
         RequirementResult::Assessment {
-            result: CurrencyResult {
-                expiry: (!assessments.is_empty()).then_some(Expiry::Never),
-                reference: assessed.as_of,
-                qualifying: Vec::new(),
-                found: assessments.len(),
-                qualifying_assessments: assessments,
-                required: 1,
-                look_back_days: 0,
-            },
+            result: never_expiring(passed, assessed.as_of),
             by_type: Vec::new(),
             answers: AuthoritySpecificInformation::new(json!({
                 CHECK_TYPE: check_type.as_str(),
@@ -406,6 +404,25 @@ fn operators_assessment(kind: SoloFlightKind, assessed: &Assessed) -> StudentPil
         },
     )
     .with_note("If you fail an assessment for this kind of solo flight, you need to pass another.")
+}
+
+/// The result of a requirement for one assessment `passed`, however long
+/// before `as_of`.
+pub(super) fn never_expiring<'a>(
+    passed: impl Iterator<Item = &'a Assessment>,
+    as_of: Date,
+) -> CurrencyResult {
+    let mut assessments: Vec<_> = passed.map(|assessment| assessment.id.clone()).collect();
+    assessments.sort();
+    CurrencyResult {
+        expiry: (!assessments.is_empty()).then_some(Expiry::Never),
+        reference: as_of,
+        qualifying: Vec::new(),
+        found: assessments.len(),
+        qualifying_assessments: assessments,
+        required: 1,
+        look_back_days: 0,
+    }
 }
 
 #[cfg(test)]
