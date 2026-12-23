@@ -705,7 +705,7 @@ checks for one. The readings:
   names the dates that don't agree (regs 61.235 and 61.240), as the records
   can't tell a test held too early from a mistyped date (the architect, on
   au-casa#187). The same day raises nothing. The note is about the last test
-  passed, so a later one with no such doubt settles it. The hours by the day of
+  that counts, so a later one with no such doubt settles it. The hours by the day of
   the test are not worked out. Its `answers` say only that it is a flight test,
   as the licence is stored with its outcome, so a host that finds assessments
   by them finds a flight test for another licence too.

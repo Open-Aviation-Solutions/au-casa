@@ -271,7 +271,8 @@ fn flight_test(assessed: &Assessed, needed: &[(&str, Option<Date>)]) -> Requirem
 /// The note when the last of the flight tests `passed` is dated before a day in
 /// `needed`, each with its name. The last is the one to look at: when it is
 /// before none of them it settles the matter, and when it is before one, so is
-/// every earlier test.
+/// every earlier test. The words say which tests count, as another may be
+/// recorded that does not (in a simulator, or for another licence, say).
 fn early_test_note(passed: &[Date], needed: &[(&str, Option<Date>)]) -> Option<String> {
     let test = *passed.iter().max()?;
     let later: Vec<String> = needed
@@ -285,14 +286,11 @@ fn early_test_note(passed: &[Date], needed: &[(&str, Option<Date>)]) -> Option<S
     } else {
         (format!("{} and {last}", others.join(", ")), "each date")
     };
-    let which = if passed.len() > 1 {
-        "The last flight test you passed"
-    } else {
-        "Your flight test"
-    };
+    let which = if passed.len() > 1 { "last " } else { "" };
     Some(format!(
-        "{which} is dated {}, before {named}. You must be eligible on the day of the test, or \
-         you're taken not to have passed (regs 61.235 and 61.240). Check {check}.",
+        "The {which}flight test you passed for this licence in an aeroplane is dated {}, before \
+         {named}. You must be eligible on the day of the test, or you're taken not to have \
+         passed (regs 61.235 and 61.240). Check {check}.",
         in_words(test)
     ))
 }
@@ -822,9 +820,10 @@ mod tests {
         assert_eq!(
             note(date!(2026 - 12 - 14)),
             format!(
-                "Your flight test is dated 13 December 2026, before {named} (14 December 2026). \
-                 You must be eligible on the day of the test, or you're taken not to have passed \
-                 (regs 61.235 and 61.240). Check both dates."
+                "The flight test you passed for this licence in an aeroplane is dated 13 December \
+                 2026, before {named} (14 December 2026). You must be eligible on the day of the \
+                 test, or you're taken not to have passed (regs 61.235 and 61.240). Check both \
+                 dates."
             )
         );
     }
@@ -836,9 +835,10 @@ mod tests {
         applicant.record(GENERAL_ENGLISH, 2);
         assert_eq!(
             test_note(&applicant),
-            "Your flight test is dated 13 December 2026, before the examination (14 December \
-             2026) and general English (21 December 2026). You must be eligible on the day of the \
-             test, or you're taken not to have passed (regs 61.235 and 61.240). Check each date."
+            "The flight test you passed for this licence in an aeroplane is dated 13 December \
+             2026, before the examination (14 December 2026) and general English (21 \
+             December 2026). You must be eligible on the day of the test, or you're taken not to \
+             have passed (regs 61.235 and 61.240). Check each date."
         );
         applicant.born = Some(date!(2010 - 12 - 15));
         assert!(test_note(&applicant).contains(
@@ -847,23 +847,47 @@ mod tests {
         ));
     }
 
-    /// The row rests on the last flight test passed, so a later one with no
-    /// such doubt settles it, and one that doesn't count settles nothing.
+    const ONE_COUNTED: &str = "The flight test you passed for this licence in an aeroplane is \
+                               dated 13 December 2026, before the examination (18 December 2026).";
+    const TWO_COUNTED: &str = "The last flight test you passed for this licence in an aeroplane \
+                               is dated 15 December 2026, before the examination (18 December \
+                               2026).";
+
+    /// The note is about the last flight test that counts, so a later one with
+    /// no such doubt settles it.
     #[test]
     fn a_later_flight_test_that_agrees_with_the_dates_settles_it() {
         let mut applicant = tested_10_days_ago();
         applicant.record(EXAMINATION, 5);
-        let failed = (CheckPurpose::RecreationalPilotLicence, CheckOutcome::Failed);
-        applicant.tested(aeroplane("e", ago(1)), 1, &[failed]);
-        applicant.tested(session(1), 1, &[RPL_PASSED]);
-        assert!(test_note(&applicant).starts_with("Your flight test is dated 13 December 2026,"));
         applicant.tested(aeroplane("e", ago(8)), 8, &[RPL_PASSED]);
-        assert!(test_note(&applicant).starts_with(
-            "The last flight test you passed is dated 15 December 2026, before the examination \
-             (18 December 2026)."
-        ));
+        assert!(test_note(&applicant).starts_with(TWO_COUNTED));
         applicant.tested(aeroplane("e", ago(5)), 5, &[RPL_PASSED]);
         assert_eq!(test_note(&applicant), GENERAL_NOTE);
+    }
+
+    /// A later one that doesn't count settles nothing, and the note's words
+    /// don't fit it.
+    #[rstest]
+    #[case::in_a_simulator(session(1), RPL_PASSED)]
+    #[case::in_a_helicopter(flown("e", ago(1), "R44"), RPL_PASSED)]
+    #[case::for_another_licence(
+        aeroplane("e", ago(1)),
+        (CheckPurpose::PrivatePilotLicence, CheckOutcome::Passed)
+    )]
+    #[case::failed(
+        aeroplane("e", ago(1)),
+        (CheckPurpose::RecreationalPilotLicence, CheckOutcome::Failed)
+    )]
+    fn the_note_is_true_with_a_later_flight_test_that_does_not_count(
+        #[case] on: EntryParts,
+        #[case] purpose: (CheckPurpose, CheckOutcome),
+    ) {
+        let mut applicant = tested_10_days_ago();
+        applicant.record(EXAMINATION, 5);
+        applicant.tested(on, 1, &[purpose]);
+        assert!(test_note(&applicant).starts_with(ONE_COUNTED));
+        applicant.tested(aeroplane("e", ago(8)), 8, &[RPL_PASSED]);
+        assert!(test_note(&applicant).starts_with(TWO_COUNTED));
     }
 
     #[test]
