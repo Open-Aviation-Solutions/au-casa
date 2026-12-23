@@ -679,8 +679,9 @@ the instructor's approval and supervision (reg 61.112(1)(c), (3)), which
 `logbook::requirements_for_grant`) answers for one licence, the recreational
 pilot licence with the aeroplane category rating (reg 61.475), and only for a
 person who holds no pilot licence (reg 61.010, so the holder of a glider pilot
-licence alone is answered) and has solo flight time in an aeroplane. The
-readings:
+licence alone is answered) and has solo flight time in an aeroplane. A licence
+from another authority is not seen, as `held` has CASA's titles alone: the host
+checks for one. The readings:
 
 - **The hours** (reg 61.475(2)(d)) are of flights in an aircraft known to be an
   aeroplane: no session, no other category. Flight time as pilot (reg 61.080) is
@@ -689,7 +690,10 @@ readings:
   co-pilot, as reg 61.112(1) authorises them to pilot an aircraft only in
   flight training, on a flight test or solo under supervision. Dual flight is,
   of these, the entries with dual instruction as the capacity, and solo flight
-  time those whose pilot was the sole occupant.
+  time those whose pilot was the sole occupant. **Known limit:** a touring motor
+  glider operated under Part 91 is an aeroplane for Part 61 (reg 61.025), but
+  `classify` puts every glider in the registered sailplane category, so its time
+  is not counted, nor is a flight test in one: the cautious error.
 - **What the pilot records as met** (`recordable_requirements`) does not expire.
   General English language proficiency is dated the day the whole requirement
   was met, not the day of a test (reg 61.265(1)(b)).
@@ -700,11 +704,11 @@ readings:
   is stored with its outcome, so a host that finds assessments by them finds a
   flight test for another licence too.
 
-An id is the regulation and, for a requirement of one category of aircraft, `|`
-and the category's id (`61.475(2)(d)|aeroplane`): another category's licence has
-the same regulation, and the kernel has one id mean one result. An examination's
-is its title of licence's id and `-aeronautical-knowledge-examination`. A host
-stores the ids of what the pilot records, so changing one needs a migration.
+A requirement's id is its regulation (the first, where it gives two:
+`61.160(b)(iii)` for general English) and, for a requirement of one category of
+aircraft, `|` and the category's id (`61.475(2)(d)|aeroplane`): another
+category's licence has the same regulation, and the kernel has one id mean one
+result. The ids of what the pilot records are in "Term ids".
 
 `records_cannot_show` is in the owner's words, and gives the completed flight
 training (reg 61.475(2)(b)), a requirement for grant with no row. The rule for a
@@ -832,6 +836,13 @@ holds the first two to the stored names):
   (the owner, on au-casa#153: Part 61's term exactly, with no "approach"
   added, as a host shows it among the approach types). A host
   stores it on an entry's approach, so it does not change.
+- What the pilot records as met (`recordable_requirements`, in
+  `logbook::requirements_for_grant`): an examination's is its title of licence's
+  id and `-aeronautical-knowledge-examination`
+  (`recreational-aeroplane-aeronautical-knowledge-examination`), and general
+  English's its name in lower case joined by `-`
+  (`general-english-language-proficiency`). A host stores them with the dates,
+  and one that is not listed is ignored, so they do not change.
 
 The training kernel's ids (`training`) are kept by a host as well, in every
 enrolment and training record:

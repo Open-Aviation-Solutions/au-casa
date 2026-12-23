@@ -12,10 +12,11 @@
 //! The regulations are quoted from CASR compilation 103 (F2026C01047).
 //!
 //! The ids are stable, as a host may keep them, and it stores a
-//! [`RecordableRequirement`]'s. A requirement's is its regulation and, where
-//! it is for one category of aircraft, `|` and the category, as another
-//! category's licence has the same regulation with another result. None is the
-//! id of one of `requirements` or `student_pilot_privileges`.
+//! [`RecordableRequirement`]'s. A requirement's is its regulation (the first,
+//! where it gives two) and, where it is for one category of aircraft, `|` and
+//! the category, as another category's licence has the same regulation with
+//! another result. None is the id of one of `requirements` or
+//! `student_pilot_privileges`.
 
 use std::collections::BTreeSet;
 
@@ -112,7 +113,8 @@ pub(super) fn recreational_aeroplane(
         )
         .with_note(
             "Sessions in a simulator, flights in other categories of aircraft, and time as \
-             co-pilot or as pilot in command under supervision aren't counted.",
+             co-pilot or as pilot in command under supervision aren't counted. Nor is a flight \
+             in an aircraft type with no description: describe the type on the entry.",
         ),
         hours(
             "61.475(2)(d)(i)",

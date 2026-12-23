@@ -471,8 +471,14 @@ impl LicensingAuthority for Casa {
     /// flight and 5 of solo flight time, the aeronautical knowledge
     /// examination, general English language proficiency, and the flight test.
     /// The completed flight training is no row: `records_cannot_show` gives
-    /// it. The reference number and the medicals are not read. See
-    /// `logbook::requirements_for_grant`.
+    /// it. The reference number and the medicals are not read.
+    ///
+    /// `held` has CASA's titles alone, so the holder of only another
+    /// authority's licence is answered as holding none: a host checks for such
+    /// a licence itself. The flight test's `answers` say only that an
+    /// assessment is a flight test, so those a host finds by them include
+    /// flight tests for other licences and for ratings; the row's `result`
+    /// counts only this licence's.
     fn requirements_for_grant(
         &self,
         held: &BTreeSet<TermId>,
