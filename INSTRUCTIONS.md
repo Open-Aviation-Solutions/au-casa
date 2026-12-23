@@ -558,7 +558,7 @@ lint` and `make test` run with the default features, with neither, with
   groups a flight's entries, asserts the same result for both orders.
 
 `icao-shared-kernel`, logbook-shared-kernel and aircraft-type-descriptions
-are taken by a caret range (`^0.9`, `^0.21.0` and `^0.1.0`), not pinned exactly
+are taken by a caret range (`^0.9`, `^0.22.0` and `^0.1.0`), not pinned exactly
 (au-casa#24): sibling country crates (nz-caa and the like) depend on them
 too, and a consumer such as a logbook imports several at once. Exact pins on
 different patches cannot be resolved together; with caret ranges Cargo builds
@@ -672,6 +672,42 @@ pilot too (reg 61.112(2)); the exceptions to the 3 hours (reg 61.115(2) and
 (see "Medicals"), which the medical's note gives; and
 the instructor's approval and supervision (reg 61.112(1)(c), (3)), which
 `records_cannot_show` gives.
+
+## Requirements for grant of a licence
+
+`requirements_for_grant` (au-casa#187, pilot-logbook#554, in
+`logbook::requirements_for_grant`) answers for one licence, the recreational
+pilot licence with the aeroplane category rating (reg 61.475), and only for a
+person who holds no pilot licence (reg 61.010, so the holder of a glider pilot
+licence alone is answered) and has solo flight time in an aeroplane. The
+readings:
+
+- **The hours** (reg 61.475(2)(d)) are of flights in an aircraft known to be an
+  aeroplane: no session, no other category. Flight time as pilot (reg 61.080) is
+  every capacity but pilot in command under supervision, which only the holder
+  of a pilot licence has (reg 61.095(1)(a)). Dual flight is the entries with
+  dual instruction as the capacity, and solo flight time those whose pilot was
+  the sole occupant, whatever the capacity.
+- **What the pilot records as met** (`recordable_requirements`) does not expire.
+  General English language proficiency is dated the day the whole requirement
+  was met, not the day of a test (reg 61.265(1)(b)).
+- **The flight test** (reg 61.475(2)(c), (3)) is one on a flight in an
+  aeroplane, passed for a recreational pilot licence, whatever else it was for.
+  A failure ends no pass, unlike a student pilot's checks: that was decided for
+  those alone. Its `answers` say only that it is a flight test, as the licence
+  is stored with its outcome, so a host that finds assessments by them finds a
+  flight test for another licence too.
+
+An id is the regulation and, for a requirement of one category of aircraft, `|`
+and the category's id (`61.475(2)(d)|aeroplane`): another category's licence has
+the same regulation, and the kernel has one id mean one result. An examination's
+is its title of licence's id and `-aeronautical-knowledge-examination`. A host
+stores the ids of what the pilot records, so changing one needs a migration.
+
+`records_cannot_show` is in the owner's words, and gives the completed flight
+training (reg 61.475(2)(b)), a requirement for grant with no row. The rule for a
+requirement's note, above, is for these too. Left out: other categories, and
+recognition of a sport aviation body's pilot certificate (reg 61.480).
 
 ## Medicals
 

@@ -57,6 +57,14 @@ pub(crate) fn holds_pilot_licence_in(held: &BTreeSet<TermId>, category: Aircraft
     !pilot_licences_in(held, category).is_empty()
 }
 
+/// Whether `held` holds a pilot licence (reg 61.010, which the glider pilot
+/// licence is not), whatever its category rating: its title, by its id.
+pub(crate) fn holds_pilot_licence(held: &BTreeSet<TermId>) -> bool {
+    titles_with_part61_terms()
+        .into_iter()
+        .any(|(_, part61)| part61.licence.is_pilot_licence() && held.contains(&term(part61).id))
+}
+
 /// The pilot licences (reg 61.010) of the titles in `held`, by their ids,
 /// with the category rating for `category`.
 pub(crate) fn pilot_licences_in(
