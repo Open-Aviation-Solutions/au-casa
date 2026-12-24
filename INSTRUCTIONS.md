@@ -706,17 +706,18 @@ checks for one. The readings:
 - **The flight test** (reg 61.475(2)(c), (3)) is one on a flight in an
   aeroplane, passed for a recreational pilot licence, whatever else it was for.
   A failure ends no pass, unlike a student pilot's checks: that was decided for
-  those alone. Its note says to be eligible on the day of the test (regs 61.235
-  and 61.240) only while none is passed; after that it says only that a test in
-  a simulator isn't counted, unless the dates disagree (au-casa#189). One dated
-  before the 16th birthday, or before the day recorded for the examination or
-  general English, still meets the row, and its note names the dates that don't
-  agree (regs 61.235 and 61.240), as the records can't tell a test held too
-  early from a mistyped date (the architect, on au-casa#187). The same day raises nothing. The note is about the last test
-  that counts, so a later one with no such doubt settles it. The hours by the day of
-  the test are not worked out. Its `answers` say only that it is a flight test,
-  as the licence is stored with its outcome, so a host that finds assessments
-  by them finds a flight test for another licence too.
+  those alone. While none is passed, its note says that a test in a simulator
+  isn't counted and to be eligible on the day of the test (regs 61.235 and
+  61.240); after that it has no note, unless the dates disagree (au-casa#189).
+  One dated before the 16th birthday, or before the day recorded for the
+  examination or general English, still meets the row, and its note names the
+  dates that don't agree (regs 61.235 and 61.240), as the records can't tell a
+  test held too early from a mistyped date (the architect, on au-casa#187). The
+  same day raises nothing. The note is about the last test that counts, so a
+  later one with no such doubt settles it. The hours by the day of the test are
+  not worked out. Its `answers` say only that it is a flight test, as the
+  licence is stored with its outcome, so a host that finds assessments by them
+  finds a flight test for another licence too.
 
 A requirement's id is its regulation (the first, where it gives two:
 `61.160(b)(iii)` for general English) and, for a requirement of one category of

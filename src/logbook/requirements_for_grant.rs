@@ -228,8 +228,8 @@ fn hours(
 /// note names the dates (the architect, on au-casa#187). The hours by the day
 /// of the test (reg 61.235(2)(a)(iv)) are not worked out.
 ///
-/// The note says to be eligible only while no test is passed, as it speaks of
-/// a test to come (au-casa#189).
+/// Once a test is passed there is no note, unless the dates disagree
+/// (au-casa#189).
 ///
 /// `answers` says only that an assessment is a flight test: which licence it
 /// was for is stored with that purpose's outcome, so naming the licence would
@@ -250,7 +250,14 @@ fn flight_test(assessed: &Assessed, needed: &[(&str, Option<Date>)]) -> Requirem
         .map(|&(assessment, _, _)| assessment)
         .collect();
     let dates: Vec<_> = passed.iter().map(|test| test.date).collect();
-    RequirementForGrant::new(
+    let note = early_test_note(&dates, needed).or_else(|| {
+        dates.is_empty().then(|| {
+            "A test in a simulator isn't counted. You must be eligible for the test on the day \
+             you take it, or you're taken not to have passed (regs 61.235 and 61.240)."
+                .to_owned()
+        })
+    });
+    let requirement = RequirementForGrant::new(
         RequirementId::new("61.475(2)(c)|aeroplane"),
         "Flight test",
         "The flight test for a recreational pilot licence and the aeroplane category rating, \
@@ -263,16 +270,11 @@ fn flight_test(assessed: &Assessed, needed: &[(&str, Option<Date>)]) -> Requirem
                 CHECK_TYPE: CheckType::FlightTest.as_str(),
             })),
         },
-    )
-    .with_note(match early_test_note(&dates, needed) {
-        Some(note) => note,
-        None if dates.is_empty() => {
-            "A test in a simulator isn't counted. You must be eligible for the test on the day \
-             you take it, or you're taken not to have passed (regs 61.235 and 61.240)."
-                .to_owned()
-        }
-        None => "A test in a simulator isn't counted.".to_owned(),
-    })
+    );
+    match note {
+        Some(note) => requirement.with_note(note),
+        None => requirement,
+    }
 }
 
 /// The note when the last of the flight tests `passed` is dated before a day in
@@ -786,16 +788,15 @@ mod tests {
         assert_eq!(result.qualifying_assessments.len(), usize::from(met));
     }
 
-    const PASSED_NOTE: &str = "A test in a simulator isn't counted.";
     const GENERAL_NOTE: &str =
         "A test in a simulator isn't counted. You must be eligible for the test on the day you \
          take it, or you're taken not to have passed (regs 61.235 and 61.240).";
 
     /// The flight test's note, which leaves the row met.
-    fn test_note(applicant: &Applicant) -> String {
+    fn test_note(applicant: &Applicant) -> Option<String> {
         let row = applicant.row(TEST);
         assert!(row.result.is_met());
-        row.note.unwrap()
+        row.note
     }
 
     /// An applicant who passed a flight test 10 days ago, on 13 December 2026.
@@ -830,10 +831,10 @@ mod tests {
                 ..with(on)
             })
         };
-        assert_eq!(note(date!(2026 - 12 - 12)), PASSED_NOTE);
-        assert_eq!(note(date!(2026 - 12 - 13)), PASSED_NOTE);
+        assert_eq!(note(date!(2026 - 12 - 12)), None);
+        assert_eq!(note(date!(2026 - 12 - 13)), None);
         assert_eq!(
-            note(date!(2026 - 12 - 14)),
+            note(date!(2026 - 12 - 14)).unwrap(),
             format!(
                 "The flight test you passed for this licence in an aeroplane is dated 13 December \
                  2026, before {named} (14 December 2026). You must be eligible on the day of the \
@@ -849,14 +850,14 @@ mod tests {
         applicant.record(EXAMINATION, 9);
         applicant.record(GENERAL_ENGLISH, 2);
         assert_eq!(
-            test_note(&applicant),
+            test_note(&applicant).unwrap(),
             "The flight test you passed for this licence in an aeroplane is dated 13 December \
              2026, before the examination (14 December 2026) and general English (21 \
              December 2026). You must be eligible on the day of the test, or you're taken not to \
              have passed (regs 61.235 and 61.240). Check each date."
         );
         applicant.born = Some(date!(2010 - 12 - 15));
-        assert!(test_note(&applicant).contains(
+        assert!(test_note(&applicant).unwrap().contains(
             "before your 16th birthday (15 December 2026), the examination (14 December 2026) \
              and general English (21 December 2026)."
         ));
@@ -875,9 +876,9 @@ mod tests {
         let mut applicant = tested_10_days_ago();
         applicant.record(EXAMINATION, 5);
         applicant.tested(aeroplane("e", ago(8)), 8, &[RPL_PASSED]);
-        assert!(test_note(&applicant).starts_with(TWO_COUNTED));
+        assert!(test_note(&applicant).unwrap().starts_with(TWO_COUNTED));
         applicant.tested(aeroplane("e", ago(5)), 5, &[RPL_PASSED]);
-        assert_eq!(test_note(&applicant), PASSED_NOTE);
+        assert_eq!(test_note(&applicant), None);
     }
 
     /// A later one that doesn't count settles nothing, and the note's words
@@ -900,15 +901,15 @@ mod tests {
         let mut applicant = tested_10_days_ago();
         applicant.record(EXAMINATION, 5);
         applicant.tested(on, 1, &[purpose]);
-        assert!(test_note(&applicant).starts_with(ONE_COUNTED));
+        assert!(test_note(&applicant).unwrap().starts_with(ONE_COUNTED));
         applicant.tested(aeroplane("e", ago(8)), 8, &[RPL_PASSED]);
-        assert!(test_note(&applicant).starts_with(TWO_COUNTED));
+        assert!(test_note(&applicant).unwrap().starts_with(TWO_COUNTED));
     }
 
     #[test]
-    fn a_passed_flight_test_that_agrees_with_the_dates_says_nothing_of_eligibility() {
-        assert_eq!(test_note(&Applicant::ready()), PASSED_NOTE);
-        assert_eq!(test_note(&tested_10_days_ago()), PASSED_NOTE);
+    fn a_passed_flight_test_that_agrees_with_the_dates_has_no_note() {
+        assert_eq!(test_note(&Applicant::ready()), None);
+        assert_eq!(test_note(&tested_10_days_ago()), None);
     }
 
     #[test]
