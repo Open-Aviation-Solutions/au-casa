@@ -697,15 +697,22 @@ checks for one. The readings:
   the cautious error.
 - **What the pilot records as met** (`recordable_requirements`) does not expire.
   General English language proficiency is dated the day the whole requirement
-  was met, not the day of a test (reg 61.265(1)(b)).
+  was met, not the day of a test: an assessment by CASA or an examiner (reg
+  61.265(1)(a)), or the day the head of operations of a Part 141 or 142
+  operator, or an instructor they authorise, was satisfied of sufficient
+  proficiency after one of the tests in the Part 61 Manual of Standards (reg
+  61.265(1)(b), (2)). The requirement's description is shorter, in the owner's
+  words (au-casa#189).
 - **The flight test** (reg 61.475(2)(c), (3)) is one on a flight in an
   aeroplane, passed for a recreational pilot licence, whatever else it was for.
   A failure ends no pass, unlike a student pilot's checks: that was decided for
-  those alone. One dated before the 16th birthday, or before the day recorded
-  for the examination or general English, still meets the row, and its note
-  names the dates that don't agree (regs 61.235 and 61.240), as the records
-  can't tell a test held too early from a mistyped date (the architect, on
-  au-casa#187). The same day raises nothing. The note is about the last test
+  those alone. Its note says to be eligible on the day of the test (regs 61.235
+  and 61.240) only while none is passed; after that it says only that a test in
+  a simulator isn't counted, unless the dates disagree (au-casa#189). One dated
+  before the 16th birthday, or before the day recorded for the examination or
+  general English, still meets the row, and its note names the dates that don't
+  agree (regs 61.235 and 61.240), as the records can't tell a test held too
+  early from a mistyped date (the architect, on au-casa#187). The same day raises nothing. The note is about the last test
   that counts, so a later one with no such doubt settles it. The hours by the day of
   the test are not worked out. Its `answers` say only that it is a flight test,
   as the licence is stored with its outcome, so a host that finds assessments

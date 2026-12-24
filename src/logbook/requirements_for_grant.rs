@@ -146,14 +146,18 @@ pub(super) fn recreational_aeroplane(
             EXAMINATION_REGULATION,
             recorded(EXAMINATION),
         ),
+        // Reg 61.265(1) and (2): the applicant must have been assessed by CASA
+        // or an examiner as meeting the general English language proficiency
+        // standard; or satisfy the head of operations of a Part 141 or 142
+        // operator, or an instructor they authorise, that they have completed
+        // one of the tests in the Part 61 Manual of Standards and have
+        // sufficient proficiency. The date recorded is then the day that person
+        // was satisfied, not the day of the test.
         RequirementForGrant::new(
             RequirementId::new("61.160(b)(iii)"),
             "General English language proficiency",
-            "Assessed by CASA or an examiner as meeting the general English language proficiency \
-             standard. Or one of the tests in the Part 61 Manual of Standards completed, and the \
-             head of operations of a Part 141 or 142 operator, or an instructor they authorise, \
-             satisfied that you have sufficient proficiency: the date is then the day they were \
-             satisfied, not the day of the test",
+            "Assessed by CASA or an examiner, or accepted by a Part 141 or 142 operator after an \
+             approved test.",
             GENERAL_ENGLISH_REGULATION,
             recorded(GENERAL_ENGLISH),
         ),
@@ -224,6 +228,9 @@ fn hours(
 /// note names the dates (the architect, on au-casa#187). The hours by the day
 /// of the test (reg 61.235(2)(a)(iv)) are not worked out.
 ///
+/// The note says to be eligible only while no test is passed, as it speaks of
+/// a test to come (au-casa#189).
+///
 /// `answers` says only that an assessment is a flight test: which licence it
 /// was for is stored with that purpose's outcome, so naming the licence would
 /// name a pass too, and miss a test that was also for a class rating.
@@ -257,11 +264,15 @@ fn flight_test(assessed: &Assessed, needed: &[(&str, Option<Date>)]) -> Requirem
             })),
         },
     )
-    .with_note(early_test_note(&dates, needed).unwrap_or_else(|| {
-        "A test in a simulator isn't counted. You must be eligible for the test on the day you \
-         take it, or you're taken not to have passed (regs 61.235 and 61.240)."
-            .to_owned()
-    }))
+    .with_note(match early_test_note(&dates, needed) {
+        Some(note) => note,
+        None if dates.is_empty() => {
+            "A test in a simulator isn't counted. You must be eligible for the test on the day \
+             you take it, or you're taken not to have passed (regs 61.235 and 61.240)."
+                .to_owned()
+        }
+        None => "A test in a simulator isn't counted.".to_owned(),
+    })
 }
 
 /// The note when the last of the flight tests `passed` is dated before a day in
@@ -728,10 +739,14 @@ mod tests {
         assert_eq!(applicant.date(other), None);
     }
 
+    /// The owner's words (au-casa#189).
     #[test]
-    fn general_english_says_which_day_to_record() {
-        let description = Applicant::soloed().row(ENGLISH).description;
-        assert!(description.ends_with("the day they were satisfied, not the day of the test"));
+    fn general_english_says_who_accepts_it() {
+        assert_eq!(
+            Applicant::soloed().row(ENGLISH).description,
+            "Assessed by CASA or an examiner, or accepted by a Part 141 or 142 operator after an \
+             approved test."
+        );
     }
 
     #[rstest]
@@ -771,6 +786,7 @@ mod tests {
         assert_eq!(result.qualifying_assessments.len(), usize::from(met));
     }
 
+    const PASSED_NOTE: &str = "A test in a simulator isn't counted.";
     const GENERAL_NOTE: &str =
         "A test in a simulator isn't counted. You must be eligible for the test on the day you \
          take it, or you're taken not to have passed (regs 61.235 and 61.240).";
@@ -814,8 +830,8 @@ mod tests {
                 ..with(on)
             })
         };
-        assert_eq!(note(date!(2026 - 12 - 12)), GENERAL_NOTE);
-        assert_eq!(note(date!(2026 - 12 - 13)), GENERAL_NOTE);
+        assert_eq!(note(date!(2026 - 12 - 12)), PASSED_NOTE);
+        assert_eq!(note(date!(2026 - 12 - 13)), PASSED_NOTE);
         assert_eq!(
             note(date!(2026 - 12 - 14)),
             format!(
@@ -861,7 +877,7 @@ mod tests {
         applicant.tested(aeroplane("e", ago(8)), 8, &[RPL_PASSED]);
         assert!(test_note(&applicant).starts_with(TWO_COUNTED));
         applicant.tested(aeroplane("e", ago(5)), 5, &[RPL_PASSED]);
-        assert_eq!(test_note(&applicant), GENERAL_NOTE);
+        assert_eq!(test_note(&applicant), PASSED_NOTE);
     }
 
     /// A later one that doesn't count settles nothing, and the note's words
@@ -887,6 +903,12 @@ mod tests {
         assert!(test_note(&applicant).starts_with(ONE_COUNTED));
         applicant.tested(aeroplane("e", ago(8)), 8, &[RPL_PASSED]);
         assert!(test_note(&applicant).starts_with(TWO_COUNTED));
+    }
+
+    #[test]
+    fn a_passed_flight_test_that_agrees_with_the_dates_says_nothing_of_eligibility() {
+        assert_eq!(test_note(&Applicant::ready()), PASSED_NOTE);
+        assert_eq!(test_note(&tested_10_days_ago()), PASSED_NOTE);
     }
 
     #[test]
