@@ -466,7 +466,7 @@ impl LicensingAuthority for Casa {
     /// 61.1225(5) lists: circuit training, and between an aerodrome and its
     /// flight training area. Both rest on an ARN and an age of at least 15
     /// (reg 61.113(1)), a class 1 or class 2 medical certificate, or a class 5
-    /// medical self-declaration, in force (reg 61.114(2); CASA EX01/24, ss 7
+    /// medical self-declaration, in force (reg 61.114(2), (4); CASA EX01/24, ss 7
     /// and 8), a dual flight check passed within the previous 30 days in
     /// the same type of aircraft and less than 3 hours of solo flight time
     /// since the last one passed (reg 61.115(1)), and each on the operator's

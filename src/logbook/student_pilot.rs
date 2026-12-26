@@ -206,34 +206,37 @@ pub(super) fn birthday(years: i32, date_of_birth: Option<Date>) -> Option<Date> 
     months_on(date_of_birth?, years * 12)
 }
 
-/// Reg 61.114(2)(a): the student pilot "holds a class 1 or 2 medical
-/// certificate" and "carries the medical certificate on the flight". Or a class
-/// 5 medical self-declaration, on which CASA EX01/24 exempts a student pilot
-/// from holding one, in a recreational aircraft (s 8) or any other (s 7), with
-/// a copy of the record carried (s 14(1)). It is met by the same rule as
-/// `medical_in_force`, so the two agree (au-casa#193).
+/// Reg 61.114(2)(a) and (4)(a): the student pilot "holds a class 1 or 2 medical
+/// certificate" and "carries the medical certificate on the flight". Subreg (4)
+/// is for a solo flight by day in a recreational aircraft, and (2) for any other
+/// (subregs (1), (3)); the id keeps the first alone, as a host may store it. Or
+/// a class 5 medical self-declaration, on which CASA EX01/24 exempts a student
+/// pilot from holding one, in a recreational aircraft by day (s 8) or in any
+/// other (s 7), with a copy of the record carried (s 14(1)). It is met by the
+/// same rule as `medical_in_force`, so the two agree (au-casa#193).
 ///
 /// What a class 5 permits is narrower than this privilege (s 10), and nothing
 /// checks whether a flight keeps to it: the note sends the pilot to its limits,
-/// which a host shows from `medicals`. The other alternatives are not listed
-/// as medicals (`logbook::medicals`), so the note says they may serve (the
-/// owner, on pilot-logbook#551).
+/// which a host shows from `medicals`. It gives the least age CASA gives one at
+/// (s 5), a year above this card's own, which is not checked. The other
+/// alternatives are not listed as medicals (`logbook::medicals`), so the note
+/// says they may serve (the owner, on pilot-logbook#551).
 fn medical(medicals: &[HeldMedical], as_of: Date) -> StudentPilotRequirement {
     StudentPilotRequirement::new(
         RequirementId::new("61.114(2)"),
         "Class 1, class 2 or class 5 medical",
         "A class 1 or class 2 medical certificate, or a class 5 medical self-declaration, in force",
-        "61.114(2)",
+        "61.114(2), (4)",
         RequirementResult::Pilot {
             detail: PilotDetail::Medical,
             met: medicals.iter().any(|held| medicals::in_force(held, as_of)),
         },
     )
     .with_note(format!(
-        "Carry the certificate, or a copy of your class 5 record, on the flight. With a class 5, \
-         keep within its limits; it isn't counted after {}. A recreational aviation medical \
-         practitioner's certificate, a medical exemption or a Basic Class 2 may serve instead, \
-         each on its own conditions, but isn't counted here.",
+        "Carry the certificate, or a copy of your class 5 record. With a class 5 (from age 16), \
+         keep within its limits; it counts only before its renewal date, and not after {}. A \
+         recreational aviation medical practitioner's certificate, medical exemption or Basic \
+         Class 2 may serve, but isn't counted here.",
         medicals::class_5_last_day()
     ))
 }
@@ -777,6 +780,7 @@ mod tests {
     fn the_medicals_row_says_what_counts() {
         let requirement = Student::default().requirement("61.114(2)");
         assert_eq!(requirement.name, "Class 1, class 2 or class 5 medical");
+        assert_eq!(requirement.regulation, "61.114(2), (4)");
         assert_eq!(
             requirement.description,
             "A class 1 or class 2 medical certificate, or a class 5 medical self-declaration, in \
@@ -784,10 +788,10 @@ mod tests {
         );
         assert_eq!(
             requirement.note.unwrap(),
-            "Carry the certificate, or a copy of your class 5 record, on the flight. With a class \
-             5, keep within its limits; it isn't counted after 8 February 2027. A recreational \
-             aviation medical practitioner's certificate, a medical exemption or a Basic Class 2 \
-             may serve instead, each on its own conditions, but isn't counted here."
+            "Carry the certificate, or a copy of your class 5 record. With a class 5 (from age \
+             16), keep within its limits; it counts only before its renewal date, and not after 8 \
+             February 2027. A recreational aviation medical practitioner's certificate, medical \
+             exemption or Basic Class 2 may serve, but isn't counted here."
         );
     }
 

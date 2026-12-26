@@ -904,13 +904,21 @@ at-night-under-the-vfr|aeroplane
             assert!(!before.contains(&class_5()), "{:?}", privilege.id);
         }
         // With no class rating, for the aeroplane category.
-        let by_day = privileges_for(&held(licences));
-        assert_eq!(
-            by_day
+        let privileges = privileges_for(&held(&format!("{licences} night-vfr-rating")));
+        let served: Vec<&str> = privileges
+            .iter()
+            .filter(|privilege| privilege.medicals.contains(&class_5()))
+            .map(|privilege| privilege.id.as_str())
+            .collect();
+        let expected: &[&str] = if single_engine {
+            assert!(privileges
                 .iter()
-                .any(|privilege| privilege.medicals.contains(&class_5())),
-            single_engine
-        );
+                .any(|p| p.id.as_str() == "at-night-under-the-vfr|aeroplane"));
+            &["by-day-under-the-vfr|aeroplane"]
+        } else {
+            &[]
+        };
+        assert_eq!(served, expected);
     }
 
     /// Each operation under the IFR is a part, on what every part rests on
