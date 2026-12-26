@@ -56,7 +56,7 @@ use icao_shared_kernel::{Capacity, MinimumAges};
 use logbook_shared_kernel::{
     AircraftCharacteristic, AircraftDescription, Assessment, AuthorityId,
     AuthoritySpecificInformation, AuthorityTotal, Classification, Condition, CurrencyResult,
-    DateRange, Entry, EntryField, Grant, HeldMedical, LicenceProblem, LicenceTitleId,
+    DateRange, Entry, EntryField, Expiry, Grant, HeldMedical, LicenceProblem, LicenceTitleId,
     LicenceTitleTerm, LicensingAuthority, Logbook, MedicalCaution, MedicalTerm, MigrationRefused,
     Privilege, PrivilegeId, Problem, ProblemAt, ProblemKind, Questions, RatingRequirement, Record,
     RecordableRequirement, ReferenceNumberTerm, Requirement, RequirementId, RequirementMet,
@@ -366,6 +366,21 @@ impl LicensingAuthority for Casa {
     ) -> bool {
         let _ = date_of_birth;
         medicals::medical_in_force(held, privilege, on)
+    }
+
+    /// The printed expiry date, whether it is past or to come, as
+    /// `medical_in_force` counts that day too. None for a medical that
+    /// `medical_in_force` never answers for. Neither the privilege nor the
+    /// date of birth is read.
+    fn medical_last_day_in_force(
+        &self,
+        held: &HeldMedical,
+        privilege: &PrivilegeId,
+        on: Date,
+        date_of_birth: Date,
+    ) -> Option<Expiry> {
+        let _ = (privilege, on, date_of_birth);
+        medicals::last_day_in_force(held).map(Expiry::On)
     }
 
     /// Thirty-one: carrying a passenger by day and at night (reg 61.395(1),

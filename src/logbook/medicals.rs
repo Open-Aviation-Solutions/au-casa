@@ -105,11 +105,20 @@ pub(super) fn medical_in_force(held: &HeldMedical, _privilege: &PrivilegeId, on:
 /// `medical_in_force`'s rule, which no privilege changes, and which a student
 /// pilot's medical requirement (reg 61.114) reads too.
 pub(super) fn in_force(held: &HeldMedical, on: Date) -> bool {
-    held.authority == casa()
-        && [CLASS_1, CLASS_2].contains(&held.medical.as_str())
-        && held
-            .date(MedicalDate::Expiry)
-            .is_some_and(|expiry| on <= expiry)
+    last_day_in_force(held).is_some_and(|last| on <= last)
+}
+
+/// The last day `held` is in force, or was, by [`in_force`]'s rule, which is
+/// read from it, so that the two cannot disagree: its expiry date. None for
+/// one that never is.
+pub(super) fn last_day_in_force(held: &HeldMedical) -> Option<Date> {
+    if held.authority != casa() {
+        return None;
+    }
+    match held.medical.as_str() {
+        CLASS_1 | CLASS_2 => held.date(MedicalDate::Expiry),
+        _ => None,
+    }
 }
 
 /// The caution for the holder of a commercial or air transport pilot licence
@@ -167,10 +176,12 @@ mod tests {
     use std::collections::BTreeMap;
 
     use icao_shared_kernel::{AirlineTransportCategory, LicenceTitle, PrivateOrCommercialCategory};
+    use logbook_shared_kernel::{Expiry, LicensingAuthority};
     use rstest::rstest;
     use time::macros::date;
 
     use super::*;
+    use crate::logbook::Casa;
     use crate::NationalTitle;
 
     fn held(authority: AuthorityId, medical: &str, expiry: Option<Date>) -> HeldMedical {
@@ -261,6 +272,30 @@ mod tests {
             &privilege,
             on
         ));
+    }
+
+    #[rstest]
+    #[case::before_its_expiry(CLASS_1, date!(2027 - 03 - 30))]
+    #[case::on_its_expiry_day(CLASS_2, date!(2027 - 03 - 31))]
+    #[case::after_its_expiry(CLASS_1, date!(2027 - 04 - 01))]
+    #[case::long_after_its_expiry(CLASS_2, date!(2030 - 01 - 01))]
+    fn a_class_1_or_2_is_last_in_force_on_its_expiry_day(#[case] medical: &str, #[case] on: Date) {
+        let expiry = date!(2027 - 03 - 31);
+        let last_day = |held: HeldMedical| {
+            Casa::new().medical_last_day_in_force(
+                &held,
+                &PrivilegeId::new("under-the-ifr|aeroplane"),
+                on,
+                date!(1990 - 01 - 01),
+            )
+        };
+        assert_eq!(
+            last_day(held(casa(), medical, Some(expiry))),
+            Some(Expiry::On(expiry))
+        );
+        assert_eq!(last_day(held(casa(), medical, None)), None);
+        let other = AuthorityId::new("NZ", "CAA").unwrap();
+        assert_eq!(last_day(held(other, medical, Some(expiry))), None);
     }
 
     fn titles(titles: impl IntoIterator<Item = LicenceTitle>) -> Vec<LicenceTitleId> {
