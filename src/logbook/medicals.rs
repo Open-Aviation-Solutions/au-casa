@@ -40,9 +40,13 @@ const CLASS_5_FIRST_DAY: Date = day(2024, Month::February, 9);
 /// The last day CASA EX01/24 is in force: it "is repealed at the end of 8
 /// February 2027" (s 2(b)), so that day counts. No class 5 medical
 /// self-declaration is counted after it, whatever its renewal date, until a
-/// replacement is registered (the owner, on au-casa#179). This is the one
-/// place the day is kept, and the texts are written from it: au-casa#192
-/// changes it here.
+/// replacement is registered (the owner, on au-casa#179).
+///
+/// au-casa#192 changes it here, with [`CLASS_5_EXEMPTION`]: the rule and the
+/// texts a pilot reads follow. The day is also written out in the public
+/// documentation of `medical_in_force` and `medical_last_day_in_force`
+/// (`logbook.rs`), in README.md and in INSTRUCTIONS.md ("The class 5"), and is
+/// changed there by hand, as are the sections cited.
 ///
 /// The end of a day is by the legal time of the State or part of Australia
 /// one is in (Acts Interpretation Act 1901, s 37, which applies to an
@@ -51,6 +55,8 @@ const CLASS_5_FIRST_DAY: Date = day(2024, Month::February, 9);
 /// 28(1)(c)). So the day asked about is the local day of the flight, and no
 /// time zone is worked out here.
 const CLASS_5_LAST_DAY: Date = day(2027, Month::February, 8);
+/// The exemption that ends then, as a pilot reads its name.
+const CLASS_5_EXEMPTION: &str = "CASA EX01/24";
 
 const fn day(year: i32, month: Month, day: u8) -> Date {
     match Date::from_calendar_date(year, month, day) {
@@ -98,37 +104,48 @@ pub(super) fn medicals() -> Vec<MedicalTerm> {
 /// The limits of a class 5 medical self-declaration, for the pilot to read:
 /// nothing checks whether a flight keeps to them. One text serves a licence
 /// holder and a student pilot, whose conditions are in the same words (ss
-/// 28(1) and 10):
+/// 28(1) and 10). In its order:
 ///
-/// - "a private operation or permitted class 5 training", which Schedule 1
-///   defines as Part 141 or 142 flight training "without a flight instructor
-///   or flight examiner on board";
-/// - the conditions of ss 28(1)(a) to (f) and 10(a) to (f);
-/// - not "in conjunction with an operational rating" (s 28(2); reg 61.010),
-///   which a student pilot has none of;
-/// - another pilot at the controls lifts those for the holder of a private or
-///   recreational pilot licence (s 28(3)), and not for a student pilot;
-/// - "in a single-pilot operation" (ss 25(1), 26(1)), one that does not need
-///   2 pilots (reg 61.010). It is a term of the exemption and not one of the
-///   limits s 28(3) lifts, so it comes after them;
-/// - its two ends ([`last_day_in_force`]), so that the last day a host shows
-///   has its reason.
+/// - what it is for: "the privileges of the licence" of the holder of a private
+///   or recreational one (ss 25(1), 26(1)), and a student pilot's solo flight
+///   (ss 7(1), 8(1)); and only "in a single-pilot operation" (ss 25(1), 26(1)),
+///   one that does not need 2 pilots (reg 61.010). These are terms of the
+///   exemption, which no other pilot lifts, so they are kept apart from the
+///   limits;
+/// - carrying a copy of the record (ss 14(1), 32(1)), which no other pilot lifts
+///   either;
+/// - the limits: "a private operation or permitted class 5 training", which
+///   Schedule 1 defines as Part 141 or 142 flight training "without a flight
+///   instructor or flight examiner on board"; the conditions of ss 28(1)(a) to
+///   (f) and 10(a) to (f); and not "in conjunction with an operational rating"
+///   (s 28(2); reg 61.010), which a student pilot has none of, with no examples,
+///   as the night VFR and instrument ratings are ruled out by day under the VFR;
+/// - that a student pilot always keeps to them (s 10), and carries no passengers
+///   (the note to s 10; reg 61.113(2)), as "no more than two people" could
+///   suggest one;
+/// - who lifts the limits: another pilot at the controls, for the holder of a
+///   private or recreational pilot licence (s 28(3));
+/// - its ends ([`last_day_in_force`]), so that the last day a host shows has its
+///   reason, and having to surrender the record (ss 7(1)(b), 8(1)(b), 25(1)(b),
+///   26(1)(b)), which isn't recorded, so that no host can show it.
 ///
-/// The other conditions are not limits on a flight, and are not here: carrying
-/// a copy of the record (ss 14, 32), correcting lenses (ss 13, 31), staying
-/// medically fit (ss 12, 30), and notifying CASA and surrendering the record
-/// (ss 11, 29).
+/// The conditions left out are about the pilot and not the flight: correcting
+/// lenses (ss 13, 31), staying medically fit (ss 12, 30), and what CASA is
+/// notified of (ss 11, 29).
 fn class_5_limits() -> String {
     format!(
-        "Only for a private operation, or Part 141 or 142 flight training with no instructor or \
-         examiner on board: by day under the VFR, below 10,000 feet, wholly within Australian \
-         territory, in an aircraft with a maximum take-off weight of less than 2,000 kg, and with \
-         no more than two people on board. No formation flying or aerobatics, and no use of an \
-         operational rating, such as a night VFR or instrument rating. If you hold a licence, \
-         these limits don't apply while someone in another flight control seat is authorised to \
-         be pilot in command of the flight and holds a current class 1 or 2 medical certificate. \
-         Never for an operation that needs two pilots. It isn't counted from its renewal date \
-         on, or after {}, when CASA's exemption for it (CASA EX01/24) ends.",
+        "Only for using a private or recreational pilot licence, or for a student pilot's solo \
+         flight. Never for an operation that needs two pilots. Carry a copy of your record on the \
+         flight. Its limits: a private operation, or Part 141 or 142 flight training with no \
+         instructor or examiner on board; by day under the VFR, below 10,000 feet and wholly \
+         within Australian territory; maximum take-off weight less than 2,000 kg; no more than \
+         two people on board; no formation flying, aerobatics or use of an operational rating. A \
+         student pilot must always keep to these limits, and carry no passengers. When you use a \
+         private or recreational pilot licence, the limits don't apply while another pilot in a \
+         flight control seat is authorised to be pilot in command of the flight and holds a \
+         current class 1 or 2 medical certificate. Its last day is the day before its renewal \
+         date, and never after {}, when CASA's exemption ({CLASS_5_EXEMPTION}) ends. It ends \
+         sooner if you have to surrender your record.",
         class_5_last_day()
     )
 }
@@ -357,16 +374,19 @@ mod tests {
             ),
             dates: vec![MedicalDate::Renewal],
             limits: Some(
-                "Only for a private operation, or Part 141 or 142 flight training with no \
-                 instructor or examiner on board: by day under the VFR, below 10,000 feet, wholly \
-                 within Australian territory, in an aircraft with a maximum take-off weight of \
-                 less than 2,000 kg, and with no more than two people on board. No formation \
-                 flying or aerobatics, and no use of an operational rating, such as a night VFR \
-                 or instrument rating. If you hold a licence, these limits don't apply while \
-                 someone in another flight control seat is authorised to be pilot in command of \
-                 the flight and holds a current class 1 or 2 medical certificate. Never for an \
-                 operation that needs two pilots. It isn't counted from its renewal date on, or \
-                 after 8 February 2027, when CASA's exemption for it (CASA EX01/24) ends."
+                "Only for using a private or recreational pilot licence, or for a student pilot's \
+                 solo flight. Never for an operation that needs two pilots. Carry a copy of your \
+                 record on the flight. Its limits: a private operation, or Part 141 or 142 flight \
+                 training with no instructor or examiner on board; by day under the VFR, below \
+                 10,000 feet and wholly within Australian territory; maximum take-off weight less \
+                 than 2,000 kg; no more than two people on board; no formation flying, aerobatics \
+                 or use of an operational rating. A student pilot must always keep to these \
+                 limits, and carry no passengers. When you use a private or recreational pilot \
+                 licence, the limits don't apply while another pilot in a flight control seat is \
+                 authorised to be pilot in command of the flight and holds a current class 1 or 2 \
+                 medical certificate. Its last day is the day before its renewal date, and never \
+                 after 8 February 2027, when CASA's exemption (CASA EX01/24) ends. It ends sooner \
+                 if you have to surrender your record."
                     .to_owned(),
             ),
         };

@@ -357,13 +357,14 @@ impl LicensingAuthority for Casa {
     /// privilege, as no step-down from class 1 to class 2 was found in Part
     /// 67. A class 5 medical self-declaration is on any day before its renewal
     /// date, that day not included (CASA EX01/24, ss 7(1)(c), 8(1)(c),
-    /// 25(1)(c), 26(1)(c)), and none after 8 February 2027, the last day of the
-    /// exemption it is used through (s 2(b)); that the record had to be
-    /// surrendered is not known. The date of birth is not read. A
-    /// commercial operation's need for a class 1 (reg 61.415(1)) is given by
-    /// `medical_cautions`, not here (au-casa#154). Which medicals a privilege
-    /// accepts, so that one only the multi-crew pilot licence grants needs a
-    /// class 1, is the privilege's own list (au-casa#159).
+    /// 25(1)(c), 26(1)(c)), and only while the exemption it is used through is:
+    /// on none before 9 February 2024 (s 2(a)) or after 8 February 2027 (s
+    /// 2(b)); that the record had to be surrendered is not known. The date of
+    /// birth is not read. A commercial operation's need for a class 1 (reg
+    /// 61.415(1)) is given by `medical_cautions`, not here (au-casa#154). Which
+    /// medicals a privilege accepts, so that one only the multi-crew pilot
+    /// licence grants needs a class 1, is the privilege's own list
+    /// (au-casa#159).
     fn medical_in_force(
         &self,
         held: &HeldMedical,
@@ -379,7 +380,8 @@ impl LicensingAuthority for Casa {
     /// `medical_in_force` counts that day too; and the earlier of the day
     /// before a class 5 medical self-declaration's renewal date and 8 February
     /// 2027. Each whether it is past or to come. None for a medical in force on
-    /// no day up to `on`. Neither the privilege nor the date of birth is read.
+    /// no day up to `on`, as a class 5 is on none before 9 February 2024.
+    /// Neither the privilege nor the date of birth is read.
     fn medical_last_day_in_force(
         &self,
         held: &HeldMedical,

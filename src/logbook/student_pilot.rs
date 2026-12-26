@@ -230,7 +230,7 @@ fn medical(medicals: &[HeldMedical], as_of: Date) -> StudentPilotRequirement {
         },
     )
     .with_note(format!(
-        "Carry the certificate, or a copy of your Class 5 record, on the flight. With a Class 5, \
+        "Carry the certificate, or a copy of your class 5 record, on the flight. With a class 5, \
          keep within its limits; it isn't counted after {}. A recreational aviation medical \
          practitioner's certificate, a medical exemption or a Basic Class 2 may serve instead, \
          each on its own conditions, but isn't counted here.",
@@ -745,11 +745,11 @@ mod tests {
     #[case::class_1(casa(), "class-1-medical-certificate", TODAY, true)]
     #[case::class_2(casa(), "class-2-medical-certificate", TODAY, true)]
     #[case::expired(casa(), "class-2-medical-certificate", ago(1), false)]
-    #[case::one_not_listed(casa(), "class-5", TODAY, false)]
+    #[case::one_not_listed(casa(), "basic-class-2", TODAY, false)]
     #[case::another_authoritys(
         AuthorityId::new("NZ", "CAA").unwrap(), "class-2-medical-certificate", TODAY, false
     )]
-    fn a_class_1_or_2_medical_in_force_is_required(
+    fn a_medical_counts_only_if_it_is_listed_and_in_force(
         #[case] authority: AuthorityId,
         #[case] id: &str,
         #[case] expiry: Date,
@@ -766,7 +766,6 @@ mod tests {
             "recreational aviation medical practitioner's certificate",
             "medical exemption",
             "Basic Class 2",
-            "Class 5",
         ] {
             assert!(note.contains(other), "{other}");
         }
@@ -785,7 +784,7 @@ mod tests {
         );
         assert_eq!(
             requirement.note.unwrap(),
-            "Carry the certificate, or a copy of your Class 5 record, on the flight. With a Class \
+            "Carry the certificate, or a copy of your class 5 record, on the flight. With a class \
              5, keep within its limits; it isn't counted after 8 February 2027. A recreational \
              aviation medical practitioner's certificate, a medical exemption or a Basic Class 2 \
              may serve instead, each on its own conditions, but isn't counted here."

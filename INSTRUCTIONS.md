@@ -820,17 +820,21 @@ sections these are:
   (Acts Interpretation Act 1901, s 37; Legislation Act 2003, s 13(1)(a)), so
   the host asks about the flight's local day. After it, a class 5 isn't counted
   until a replacement is registered (the owner, on au-casa#179); the day is
-  `CLASS_5_LAST_DAY`, in one place, for au-casa#192 to change, and the texts are
-  written from it.
+  `CLASS_5_LAST_DAY`, for au-casa#192 to change, and the texts a pilot reads are
+  written from it; its comment names the documentation to change by hand.
 - **Its limits** (ss 28(1), 28(2), 28(3) and 10) are one text for the pilot,
-  the same for a licence holder and a student pilot. It adds that it is for a
-  single-pilot operation (ss 25(1), 26(1)), and why it ends when it does.
+  the same for a licence holder and a student pilot. Kept apart from them, as no
+  other pilot lifts these, is what it is for: the privileges of a private or
+  recreational pilot licence in a single-pilot operation (ss 25(1), 26(1)), or a
+  student pilot's solo flight, with no passengers (reg 61.113(2)). It also says
+  to carry a copy of the record (ss 14(1), 32(1)), and when and why it ends.
 - **Which privileges list it.** Those by day under the VFR, where a private or
   recreational pilot licence is itself held in the aeroplane category (ss 25,
   26), the recreational one in no multi-engine aeroplane, as it does not
-  authorise that (reg 61.460). Never at night or under the IFR, nor on a
-  commercial, multi-crew or air transport pilot licence alone (the owner, on
-  au-casa#179). It counts for a student pilot's solo flight (ss 7, 8).
+  authorise that (reg 61.460). Not at night or under the IFR, which another
+  pilot at the controls can make lawful (s 28(3)), a fact of the flight that no
+  privilege considers; nor on a commercial, multi-crew or air transport pilot
+  licence alone (the owner, on au-casa#179). It counts for a student pilot's solo flight (ss 7, 8).
 - **The caution** above is the same beside a class 5, which does nothing for a
   commercial or air transport pilot licence, and is not given for a class 5
   alone.

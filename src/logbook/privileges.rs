@@ -161,8 +161,9 @@ impl Held {
     /// "the privileges of the licence" and that licence is for a single-engine
     /// aircraft (reg 61.460). Not on a commercial, multi-crew or air transport
     /// pilot licence alone (the owner, on au-casa#179), nor on a class rating
-    /// with no licence recorded. Never at night or under the IFR, which s
-    /// 28(1)(a) and (2) rule out.
+    /// with no licence recorded. Not listed at night or under the IFR, which s
+    /// 28(1)(a) and (2) rule out unless another pilot at the controls lifts them
+    /// (s 28(3)): a fact of the flight, which no privilege considers.
     fn class_5_serves(&self, aircraft: VfrAircraft) -> bool {
         pilot_licences_in(&self.0, AEROPLANE)
             .iter()
@@ -841,8 +842,8 @@ at-night-under-the-vfr|aeroplane
     /// recreational pilot licence that is itself held in the aeroplane category
     /// (CASA EX01/24, ss 25, 26 and 28; au-casa#193), the recreational one in
     /// no multi-engine aeroplane (reg 61.460). Each privilege is listed that a
-    /// class 5 serves, of what is held with every way to fly at night and under
-    /// the IFR.
+    /// class 5 serves, of what is held with a way to fly at night and under the
+    /// IFR in every category.
     #[rstest]
     #[case::private("private-aeroplane", true, true)]
     #[case::recreational("recreational-aeroplane", true, false)]
@@ -865,12 +866,19 @@ at-night-under-the-vfr|aeroplane
     ) {
         let ids = format!(
             "{licences} multi-engine-aeroplane-class-rating night-vfr-rating instrument-rating \
-             multi-engine-aeroplane-instrument-endorsement"
+             multi-engine-aeroplane-instrument-endorsement \
+             multi-engine-helicopter-instrument-endorsement \
+             powered-lift-aircraft-instrument-endorsement gyroplane-instrument-endorsement \
+             airship-instrument-endorsement"
         );
         let privileges = privileges_for(&held(&ids));
         for id in [
             "at-night-under-the-vfr|multi-engine-aeroplane",
             "under-the-ifr|aeroplane",
+            "under-the-ifr|helicopter",
+            "under-the-ifr|powered-lift",
+            "under-the-ifr|gyroplane",
+            "under-the-ifr|airship",
         ] {
             assert!(privileges.iter().any(|p| p.id.as_str() == id), "{id}");
         }
@@ -892,7 +900,8 @@ at-night-under-the-vfr|aeroplane
         assert_eq!(served, expected);
         // Last, as `medicals` lists it.
         for privilege in &privileges {
-            assert!(!privilege.medicals[..1].contains(&class_5()));
+            let (_, before) = privilege.medicals.split_last().unwrap();
+            assert!(!before.contains(&class_5()), "{:?}", privilege.id);
         }
         // With no class rating, for the aeroplane category.
         let by_day = privileges_for(&held(licences));
