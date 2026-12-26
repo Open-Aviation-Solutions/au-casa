@@ -273,6 +273,8 @@ answers one such question:
     `final_standard` of the scale of the course the record cites, read at the
     source version it cites (pilot-training's ADR 0003), never a level written
     in the code.
+  - A grade counts by the standard achieved alone, whatever standard it
+    required, or none.
   - Records that reference the same `Flight` are one occasion, however many
     they are, and two flights on one day are two.
   - Any two flights count, not the latest two, and a lower grade since takes

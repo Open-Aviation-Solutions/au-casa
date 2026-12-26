@@ -225,6 +225,8 @@ impl TrainingAuthority for Casa {
     ///   an item graded in it is still in the answer (the owner, on
     ///   pilot-training#51). Another record of the same flight that has flight
     ///   time still counts.
+    /// - A grade counts by the standard achieved alone, whatever standard it
+    ///   required, or none.
     /// - A solo record grades nothing, so it is no occasion. A dual record
     ///   counts whether its lesson was planned dual or solo.
     ///
