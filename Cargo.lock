@@ -29,7 +29,7 @@ checksum = "d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56"
 
 [[package]]
 name = "au-casa"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "aircraft-type-descriptions",
  "au-casa-competency-standards",
@@ -755,9 +755,9 @@ checksum = "06bdbd8cfc056b8d2e2e85f29b56a3bdbecb527cef81eb39e3e7b98af4652770"
 
 [[package]]
 name = "training-shared-kernel"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7e445052c1c08987901c957b89cc59ec8ef3f9bcc4fac9c809ef7cd6427119db"
+checksum = "1d3e2ce92aa9d48b00061a419d493c90b11a3dfb8c6928e7740e6d395412466b"
 dependencies = [
  "icao-shared-kernel",
  "time",

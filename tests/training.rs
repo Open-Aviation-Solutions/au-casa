@@ -250,7 +250,7 @@ fn formative(grades: &[(&ItemId, &str)]) -> Assessment {
             .iter()
             .map(|(item, achieved)| Grade {
                 item: (*item).clone(),
-                required: LevelId::new(final_level()),
+                required: Some(LevelId::new(final_level())),
                 achieved: LevelId::new(*achieved),
             })
             .collect(),
@@ -410,6 +410,21 @@ fn a_grade_in_an_assessment_of_any_type_counts() {
         let answer = answer(&[record(10, 2, 20, vec![assessment])]);
         assert_eq!(answer[&a], met(&[&[10]], false), "{}", kind.name);
     }
+}
+
+#[test]
+fn a_criterion_with_no_standard_required_counts_as_any_other() {
+    let [a, b] = criteria();
+    // Lesson 12 plans no criteria, so both are the instructor's additions,
+    // and `b` holds no standard required.
+    let graded = |id, day, flight| {
+        let mut assessment = formative(&[(&a, final_level()), (&b, final_level())]);
+        assessment.grades[1].required = None;
+        record(id, day, flight, vec![assessment])
+    };
+    let answer = answer(&[graded(10, 2, 20), graded(11, 3, 21)]);
+    let twice = met(&[&[10], &[11]], true);
+    assert_eq!(answer, BTreeMap::from([(a, twice.clone()), (b, twice)]));
 }
 
 #[test]

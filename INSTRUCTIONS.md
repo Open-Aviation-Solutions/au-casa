@@ -341,7 +341,7 @@ dependencies on training-shared-kernel and au-casa-competency-standards, are
 built only with the `training` Cargo feature, which is off by default and
 independent of `logbook`: the logbook builds as before, and the training app
 takes `default-features = false, features = ["training"]`. The kernel is taken
-by a caret range (`^0.2.0`), as the logbook's kernels are (see below), and the
+by a caret range (`^0.3.0`), as the logbook's kernels are (see below), and the
 data crate at an exact version (see `training`, above). `make
 lint` and `make test` run with the default features, with neither, with
 `training` alone and with both.
