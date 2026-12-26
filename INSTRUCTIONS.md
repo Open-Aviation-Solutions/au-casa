@@ -822,17 +822,17 @@ sections these are:
   until a replacement is registered (the owner, on au-casa#179); the day is
   `CLASS_5_LAST_DAY`, for au-casa#192 to change, and the texts a pilot reads are
   written from it; its comment names the documentation to change by hand.
-- **Its limits** (ss 28(1), 28(2), 28(3), 10 and 20) are one text for the pilot,
-  the same for a licence holder, a student pilot and an applicant on a flight
-  test. Kept apart from them, as no other pilot lifts these, is what it is for:
-  the privileges of a private or recreational pilot licence in a single-pilot
-  operation (ss 25(1), 26(1)); a student pilot's solo flight, with no passengers
-  (reg 61.113(2)); or a flight test for a recreational pilot licence, or for a
-  rating, not an operational one, on either licence (ss 15, 16). Another pilot
-  lifts the limits only for a holder using the licence (s 28(3)), never for a
-  student pilot or on a flight test. It also says to carry a copy of the record
-  (ss 14(1), 24(1), 32(1)), and any correcting lenses needed with spare glasses
-  (ss 13, 23, 31), and when and why it ends.
+- **Its limits** (ss 28(1), 28(2), 28(3) and 10) are one text for the pilot, in
+  the owner's words (au-casa#193), the same for a licence holder and a student
+  pilot. Before them, as no other pilot lifts it, is what it is for: the
+  privileges of a private or recreational pilot licence in a single-pilot
+  operation (ss 25(1), 26(1)), or a student pilot's solo flight (ss 7(1), 8(1)),
+  with no passengers (reg 61.113(2)). Another pilot at the controls lifts the
+  limits only for a holder using the licence (s 28(3)), never for a student
+  pilot (s 10) or on a flight test (s 20). It also says to carry a copy of the
+  record (ss 14(1), 32(1)) and when it ends. For the rest it points to the
+  exemption, as the owner decided: flight tests (ss 15, 16, 20), correcting
+  lenses (ss 13, 23, 31), and when to surrender the record (ss 11, 21, 29).
 - **Which privileges list it.** Those by day under the VFR, where a private or
   recreational pilot licence is itself held in the aeroplane category (ss 25,
   26), the recreational one in no multi-engine aeroplane, as it does not
