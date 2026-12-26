@@ -207,25 +207,35 @@ pub(super) fn birthday(years: i32, date_of_birth: Option<Date>) -> Option<Date> 
 }
 
 /// Reg 61.114(2)(a): the student pilot "holds a class 1 or 2 medical
-/// certificate" and "carries the medical certificate on the flight". The
-/// alternatives are not listed as medicals (`logbook::medicals`), so the note
-/// says they may serve (the owner, on pilot-logbook#551).
+/// certificate" and "carries the medical certificate on the flight". Or a class
+/// 5 medical self-declaration, on which CASA EX01/24 exempts a student pilot
+/// from holding one, in a recreational aircraft (s 8) or any other (s 7), with
+/// a copy of the record carried (s 14(1)). It is met by the same rule as
+/// `medical_in_force`, so the two agree (au-casa#193).
+///
+/// What a class 5 permits is narrower than this privilege (s 10), and nothing
+/// checks whether a flight keeps to it: the note sends the pilot to its limits,
+/// which a host shows from `medicals`. The other alternatives are not listed
+/// as medicals (`logbook::medicals`), so the note says they may serve (the
+/// owner, on pilot-logbook#551).
 fn medical(medicals: &[HeldMedical], as_of: Date) -> StudentPilotRequirement {
     StudentPilotRequirement::new(
         RequirementId::new("61.114(2)"),
-        "Class 1 or class 2 medical certificate",
-        "A class 1 or class 2 medical certificate in force",
+        "Class 1, class 2 or class 5 medical",
+        "A class 1 or class 2 medical certificate, or a class 5 medical self-declaration, in force",
         "61.114(2)",
         RequirementResult::Pilot {
             detail: PilotDetail::Medical,
             met: medicals.iter().any(|held| medicals::in_force(held, as_of)),
         },
     )
-    .with_note(
-        "Carry the certificate on the flight. A recreational aviation medical practitioner's \
-         certificate, a medical exemption, a Basic Class 2 or a Class 5 may serve instead, each \
-         on its own conditions, but isn't counted here.",
-    )
+    .with_note(format!(
+        "Carry the certificate, or a copy of your Class 5 record, on the flight. With a Class 5, \
+         keep within its limits; it isn't counted after {}. A recreational aviation medical \
+         practitioner's certificate, a medical exemption or a Basic Class 2 may serve instead, \
+         each on its own conditions, but isn't counted here.",
+        medicals::class_5_last_day()
+    ))
 }
 
 /// Reg 61.115(1)(a): the student pilot "has, within the previous 30 days and
@@ -759,6 +769,86 @@ mod tests {
             "Class 5",
         ] {
             assert!(note.contains(other), "{other}");
+        }
+    }
+
+    /// The medical's row says that a class 5 counts, and its note where it
+    /// stops (au-casa#193).
+    #[test]
+    fn the_medicals_row_says_what_counts() {
+        let requirement = Student::default().requirement("61.114(2)");
+        assert_eq!(requirement.name, "Class 1, class 2 or class 5 medical");
+        assert_eq!(
+            requirement.description,
+            "A class 1 or class 2 medical certificate, or a class 5 medical self-declaration, in \
+             force"
+        );
+        assert_eq!(
+            requirement.note.unwrap(),
+            "Carry the certificate, or a copy of your Class 5 record, on the flight. With a Class \
+             5, keep within its limits; it isn't counted after 8 February 2027. A recreational \
+             aviation medical practitioner's certificate, a medical exemption or a Basic Class 2 \
+             may serve instead, each on its own conditions, but isn't counted here."
+        );
+    }
+
+    /// What the kernel asks of the answers about a student pilot's privilege
+    /// and nothing there checks: the card's medical requirement, whether each
+    /// medical is in force for the privilege, and its last day, for every
+    /// medical listed, on the days about each end it can have.
+    #[test]
+    fn the_card_and_the_medical_methods_agree() {
+        const COMMENCES: Date = date!(2024 - 02 - 09);
+        const LAST: Date = date!(2027 - 02 - 08);
+        let casa_ = Casa::new();
+        let privilege = Student::default().privilege().id;
+        let born = date!(2000 - 01 - 01);
+        let about = |day: Date| (-2..=2).map(move |days| day + Duration::days(days));
+        let terms = casa_.medicals();
+        assert_eq!(terms.len(), 3);
+        for term in terms {
+            let id = &term.term().id;
+            let dates_of = |day: Option<Date>| {
+                let dates = term.dates().iter().copied();
+                dates.zip(day).collect::<BTreeMap<MedicalDate, Date>>()
+            };
+            let ends = [COMMENCES, TODAY, LAST].into_iter().flat_map(about);
+            let mut seen = BTreeSet::new();
+            for end in ends.map(Some).chain([None]) {
+                let held = HeldMedical::new(casa(), id.clone(), dates_of(end), Vec::new());
+                let in_force = |on| casa_.medical_in_force(&held, &privilege, on, born);
+                let days: Vec<Date> = [COMMENCES, TODAY, LAST]
+                    .into_iter()
+                    .flat_map(about)
+                    .collect();
+                for &on in &days {
+                    let card = Casa::new().student_pilot_privileges(
+                        None,
+                        Some(born),
+                        std::slice::from_ref(&held),
+                        &Logbook::default(),
+                        on,
+                    );
+                    let medical = &card[0].requirements[2];
+                    assert_eq!(medical.id.as_str(), "61.114(2)");
+                    let context = format!("{} to {end:?} on {on}", id.as_str());
+                    assert_eq!(medical.result.is_met(), in_force(on), "{context}");
+                    seen.insert(in_force(on));
+                    match casa_.medical_last_day_in_force(&held, &privilege, on, born) {
+                        Some(Expiry::On(last)) => {
+                            assert!(in_force(last), "{context}");
+                            assert!(!in_force(last.next_day().unwrap()), "{context}");
+                            assert_eq!(in_force(on), on <= last, "{context}");
+                        }
+                        Some(Expiry::Never) => panic!("every one ends: {context}"),
+                        None => assert!(
+                            days.iter().all(|&day| day > on || !in_force(day)),
+                            "{context}"
+                        ),
+                    }
+                }
+            }
+            assert_eq!(seen, BTreeSet::from([false, true]), "{}", id.as_str());
         }
     }
 

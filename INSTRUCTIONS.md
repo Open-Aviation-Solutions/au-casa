@@ -150,9 +150,9 @@ answers one such question:
   applied for in myCASA and emailed for a pilot without one, from CASA's
   glossary and its page on individual ARNs, read 6 December 2026; where an
   existing ARN is looked up is not said there, so the help does not say), the
-  medicals it lists and when one is in force (`medicals` and
-  `medical_in_force`, in `logbook::medicals`; see "Medicals"), what a
-  passed flight test granted (`grants_from`, in `logbook::grants`,
+  medicals it lists, when one is in force and through which day (`medicals`,
+  `medical_in_force` and `medical_last_day_in_force`, in `logbook::medicals`;
+  see "Medicals"), what a passed flight test granted (`grants_from`, in `logbook::grants`,
   au-casa#115: each passed purpose's title, rating or endorsement, by the
   ids `licence_titles` and `ratings_and_endorsements` list it under; a
   licence's title is in the category of the entry's aircraft, read as
@@ -658,6 +658,13 @@ readings, the owner's where au-casa#178 records them:
   entry, as a pass counts on any. A pass and a failure on one day count as
   failed, as entries on one day have no order. The 3 hours still count from
   the last check passed, whether or not a failure has ended it.
+- **A class 5 medical self-declaration** meets the medical requirement (CASA
+  EX01/24, ss 7 and 8), by the rule `medical_in_force` answers by, so that a
+  host that asks about this privilege is told what the card says; a test holds
+  the two and the last day together for every medical listed. What it permits is
+  narrower than the privilege (s 10), and nothing checks whether a flight keeps
+  to it: the note says to keep within its limits, which a host shows from
+  `medicals` (au-casa#193).
 - **The operator's assessment** never expires, as reg 61.1225(4) asks for it
   before the first solo flight of its kind.
 
@@ -733,16 +740,16 @@ recognition of a sport aviation body's pilot certificate (reg 61.480).
 ## Medicals
 
 `medicals` (au-casa#155, logbook-shared-kernel#67) lists, as the owner
-decided on the issue, only the class 1 and class 2 medical certificates (Part
+decided on the issue, the class 1 and class 2 medical certificates (Part
 67, reg 67.205), as Annex 1's classes 1 and 2, each named as Part 61 names it
 ("class 1 medical certificate", reg 61.415(1)(a); "class 2 medical
-certificate", reg 61.415(2)) and asking for its printed expiry date alone. Not
-listed yet: the Basic Class 2 (CASA EX11/25, repealed at the end of 31 January
-2028), the Class 5 (CASA EX01/24, repealed at the end of 8 February 2027), the
-recreational aviation medical practitioner's certificate (reg 61.405), the
-medical exemption (reg 61.040) and the overseas medical certificate (reg
-61.300); the class 3 is for air traffic controllers. A pilot who holds only
-one of those sees no privilege allowed, the cautious error.
+certificate", reg 61.415(2)) and asking for its printed expiry date alone; and
+the class 5 medical self-declaration (au-casa#193; see "The class 5", below).
+Not listed yet: the Basic Class 2 (CASA EX11/25, repealed at the end of 31
+January 2028), the recreational aviation medical practitioner's certificate
+(reg 61.405), the medical exemption (reg 61.040) and the overseas medical
+certificate (reg 61.300); the class 3 is for air traffic controllers. A pilot
+who holds only one of those sees no privilege allowed, the cautious error.
 
 `medical_in_force` holds a class 1 or class 2 medical certificate in force on
 any day up to and including its printed expiry date: it "remains in force for
@@ -752,6 +759,9 @@ one is one in force (reg 61.010, "current"). An extension (regs 67.215,
 2 was found in Part 67, so neither the privilege nor the date of birth is
 read. Part 67 is not in pilot-logbook's `docs/part61/`: its readings are
 from that repository's `docs/medical-certificates-by-authority.md`.
+
+`medical_last_day_in_force` gives the last of those days, and
+`medical_in_force` is worked out from it, so that the two cannot disagree.
 
 Every privilege lists a class 1 or a class 2, any one of them (regs
 61.405(1)(a), 61.410(1)(a)), and the privileges are not split by operation
@@ -798,8 +808,42 @@ licence but without a night VFR or instrument rating still counts as granting
 the night privilege, which only the multi-crew pilot licence then grants (reg
 61.375(8)(a)(ii)), and it lists a class 2.
 
-A medical's id is its Part 61 name in lower case joined by `-`
-(`class-1-medical-certificate`, `class-2-medical-certificate`), and a host
+**The class 5 (au-casa#193):** CASA's "record of class 5 medical
+self-declaration" is used through an exemption, CASA EX01/24 (F2024L00136,
+read on the Federal Register of Legislation on 26 December 2026), whose
+sections these are:
+
+- **Its days.** In force before its renewal date, that day not included (ss
+  7(1)(c), 8(1)(c), 25(1)(c), 26(1)(c)), and only while the exemption is: from 9
+  February 2024 to the end of 8 February 2027 (s 2), that day included, whatever
+  the renewal date. The end of a day is by the legal time where the flight is
+  (Acts Interpretation Act 1901, s 37; Legislation Act 2003, s 13(1)(a)), so
+  the host asks about the flight's local day. After it, a class 5 isn't counted
+  until a replacement is registered (the owner, on au-casa#179); the day is
+  `CLASS_5_LAST_DAY`, in one place, for au-casa#192 to change, and the texts are
+  written from it.
+- **Its limits** (ss 28(1), 28(2), 28(3) and 10) are one text for the pilot,
+  the same for a licence holder and a student pilot. It adds that it is for a
+  single-pilot operation (ss 25(1), 26(1)), and why it ends when it does.
+- **Which privileges list it.** Those by day under the VFR, where a private or
+  recreational pilot licence is itself held in the aeroplane category (ss 25,
+  26), the recreational one in no multi-engine aeroplane, as it does not
+  authorise that (reg 61.460). Never at night or under the IFR, nor on a
+  commercial, multi-crew or air transport pilot licence alone (the owner, on
+  au-casa#179). It counts for a student pilot's solo flight (ss 7, 8).
+- **The caution** above is the same beside a class 5, which does nothing for a
+  commercial or air transport pilot licence, and is not given for a class 5
+  alone.
+- **Known limits:** nothing checks whether a flight keeps to its limits. Having
+  to surrender the record, which ends the exemption (ss 11(2), 29(2)), and
+  impairment (ss 12, 30) are not recorded (pilot-logbook#370). The least age of
+  16 (s 5) is CASA's to check when it gives the record. The day CASA gave the
+  record is not asked for, so a day before it reads as in force. An applicant's
+  flight test on one (ss 15, 16) is not checked, as no medical is for a test.
+
+A medical's id is its name, Part 61's or its exemption's, in lower case joined
+by `-` (`class-1-medical-certificate`, `class-2-medical-certificate`,
+`class-5-medical-self-declaration`), and a host
 keeps it, so changing one is breaking.
 
 ## Term ids

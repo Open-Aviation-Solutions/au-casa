@@ -320,8 +320,10 @@ impl LicensingAuthority for Casa {
 
     /// The class 1 and class 2 medical certificates (reg 67.205), as Annex
     /// 1's classes 1 and 2, in Part 61's words (reg 61.415), each with its
-    /// printed expiry date. Not yet every medical CASA issues or accepts:
-    /// see `logbook::medicals`.
+    /// printed expiry date; and the class 5 medical self-declaration (CASA
+    /// EX01/24), a national medical with its renewal date and its limits, a
+    /// text for the pilot that nothing checks a flight against. Not yet every
+    /// medical CASA issues or accepts: see `logbook::medicals`.
     fn medicals(&self) -> Vec<MedicalTerm> {
         medicals::medicals()
     }
@@ -350,9 +352,14 @@ impl LicensingAuthority for Casa {
         approach_types::approach_types()
     }
 
-    /// On any day up to and including the printed expiry date (reg
-    /// 67.205(2), (3)), whatever the privilege, as no step-down from class 1
-    /// to class 2 was found in Part 67; the date of birth is not read. A
+    /// A class 1 or class 2 medical certificate is on any day up to and
+    /// including the printed expiry date (reg 67.205(2), (3)), whatever the
+    /// privilege, as no step-down from class 1 to class 2 was found in Part
+    /// 67. A class 5 medical self-declaration is on any day before its renewal
+    /// date, that day not included (CASA EX01/24, ss 7(1)(c), 8(1)(c),
+    /// 25(1)(c), 26(1)(c)), and none after 8 February 2027, the last day of the
+    /// exemption it is used through (s 2(b)); that the record had to be
+    /// surrendered is not known. The date of birth is not read. A
     /// commercial operation's need for a class 1 (reg 61.415(1)) is given by
     /// `medical_cautions`, not here (au-casa#154). Which medicals a privilege
     /// accepts, so that one only the multi-crew pilot licence grants needs a
@@ -368,10 +375,11 @@ impl LicensingAuthority for Casa {
         medicals::medical_in_force(held, privilege, on)
     }
 
-    /// The printed expiry date, whether it is past or to come, as
-    /// `medical_in_force` counts that day too. None for a medical that
-    /// `medical_in_force` never answers for. Neither the privilege nor the
-    /// date of birth is read.
+    /// A class 1 or class 2 medical certificate's printed expiry date, as
+    /// `medical_in_force` counts that day too; and the earlier of the day
+    /// before a class 5 medical self-declaration's renewal date and 8 February
+    /// 2027. Each whether it is past or to come. None for a medical in force on
+    /// no day up to `on`. Neither the privilege nor the date of birth is read.
     fn medical_last_day_in_force(
         &self,
         held: &HeldMedical,
@@ -379,8 +387,8 @@ impl LicensingAuthority for Casa {
         on: Date,
         date_of_birth: Date,
     ) -> Option<Expiry> {
-        let _ = (privilege, on, date_of_birth);
-        medicals::last_day_in_force(held).map(Expiry::On)
+        let _ = (privilege, date_of_birth);
+        medicals::last_day_in_force(held, on).map(Expiry::On)
     }
 
     /// Thirty-one: carrying a passenger by day and at night (reg 61.395(1),
@@ -442,7 +450,11 @@ impl LicensingAuthority for Casa {
     /// that apply to what is held, and one whose own requirement does not
     /// apply is left out (au-casa#129). Each privilege's id is its flight
     /// rules', `|` and its aircraft term's id (`by-day-under-the-vfr|single-engine-aeroplane`,
-    /// `under-the-ifr|aeroplane`).
+    /// `under-the-ifr|aeroplane`). Each lists a class 1 and a class 2 medical
+    /// certificate, but a class 1 alone where only the multi-crew pilot licence
+    /// grants it; one by day under the VFR lists a class 5 medical
+    /// self-declaration too, where a private or recreational pilot licence
+    /// grants it (au-casa#193).
     fn privileges_for(&self, held: &BTreeSet<TermId>) -> Vec<Privilege> {
         privileges::privileges_for(held)
     }
@@ -451,8 +463,9 @@ impl LicensingAuthority for Casa {
     /// holds no pilot licence, in two parts, each a kind of solo flight reg
     /// 61.1225(5) lists: circuit training, and between an aerodrome and its
     /// flight training area. Both rest on an ARN and an age of at least 15
-    /// (reg 61.113(1)), a class 1 or class 2 medical certificate in force (reg
-    /// 61.114(2)), a dual flight check passed within the previous 30 days in
+    /// (reg 61.113(1)), a class 1 or class 2 medical certificate, or a class 5
+    /// medical self-declaration, in force (reg 61.114(2); CASA EX01/24, ss 7
+    /// and 8), a dual flight check passed within the previous 30 days in
     /// the same type of aircraft and less than 3 hours of solo flight time
     /// since the last one passed (reg 61.115(1)), and each on the operator's
     /// assessment for its kind (reg 61.1225(4)). It always says that a flight
