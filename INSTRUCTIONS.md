@@ -273,6 +273,8 @@ answers one such question:
     `final_standard` of the scale of the course the record cites, read at the
     source version it cites (pilot-training's ADR 0003), never a level written
     in the code.
+  - A grade counts by the standard achieved alone, whatever standard it
+    required, or none.
   - Records that reference the same `Flight` are one occasion, however many
     they are, and two flights on one day are two.
   - Any two flights count, not the latest two, and a lower grade since takes
@@ -341,7 +343,7 @@ dependencies on training-shared-kernel and au-casa-competency-standards, are
 built only with the `training` Cargo feature, which is off by default and
 independent of `logbook`: the logbook builds as before, and the training app
 takes `default-features = false, features = ["training"]`. The kernel is taken
-by a caret range (`^0.2.0`), as the logbook's kernels are (see below), and the
+by a caret range (`^0.3.0`), as the logbook's kernels are (see below), and the
 data crate at an exact version (see `training`, above). `make
 lint` and `make test` run with the default features, with neither, with
 `training` alone and with both.
