@@ -6,20 +6,22 @@
 //! [`LicensingAuthority::medicals`](logbook_shared_kernel::LicensingAuthority::medicals),
 //! and when one is in force, as the owner decided on au-casa#155.
 //!
-//! Only the class 1 and class 2 medical certificates (Part 67, reg 67.205),
-//! as Annex 1's classes 1 and 2, in Part 61's words for them (reg 61.415(1)
-//! and (2)). Not listed yet: the Basic Class 2 and the Class 5 (each used
-//! through an exemption), the recreational aviation medical practitioner's
-//! certificate (reg 61.405), the medical exemption (reg 61.040) and the
-//! overseas medical certificate (reg 61.300). The class 3 is for air traffic
-//! controllers.
+//! The class 1 and class 2 medical certificates (Part 67, reg 67.205), as
+//! Annex 1's classes 1 and 2, in Part 61's words for them (reg 61.415(1) and
+//! (2)); and the class 5 medical self-declaration (au-casa#193), a national
+//! medical used through an exemption, CASA EX01/24 (F2024L00136), whose
+//! sections are cited here with "s". Not listed yet: the Basic Class 2 (used
+//! through an exemption too), the recreational aviation medical
+//! practitioner's certificate (reg 61.405), the medical exemption (reg
+//! 61.040) and the overseas medical certificate (reg 61.300). The class 3 is
+//! for air traffic controllers.
 
 use icao_shared_kernel::MedicalAssessmentClass;
 use logbook_shared_kernel::{
     AuthorityId, HeldMedical, LicenceTitleId, MedicalCaution, MedicalDate, MedicalTerm,
     PrivilegeId, TermId,
 };
-use time::Date;
+use time::{Date, Month};
 
 use super::licence_titles::titles_with_part61_terms;
 use super::{casa, term};
@@ -29,9 +31,49 @@ use crate::FlightCrewLicence;
 const CLASS_1: &str = "class-1-medical-certificate";
 /// The class 2 medical certificate's id, which a host may keep.
 const CLASS_2: &str = "class-2-medical-certificate";
+/// The class 5 medical self-declaration's id, which a host may keep.
+const CLASS_5: &str = "class-5-medical-self-declaration";
+
+/// The day CASA EX01/24 commenced, 9 February 2024 (s 2(a)): no class 5
+/// medical self-declaration serves before it.
+const CLASS_5_FIRST_DAY: Date = day(2024, Month::February, 9);
+/// The last day CASA EX01/24 is in force: it "is repealed at the end of 8
+/// February 2027" (s 2(b)), so that day counts. No class 5 medical
+/// self-declaration is counted after it, whatever its renewal date, until a
+/// replacement is registered (the owner, on au-casa#179).
+///
+/// au-casa#192 changes it here, with [`CLASS_5_EXEMPTION`]: the rule and the
+/// texts a pilot reads follow. The day is also written out in the public
+/// documentation of `medical_in_force` and `medical_last_day_in_force`
+/// (`logbook.rs`), in README.md and in INSTRUCTIONS.md ("The class 5"), and is
+/// changed there by hand, as are the sections cited.
+///
+/// The end of a day is by the legal time of the State or part of Australia
+/// one is in (Acts Interpretation Act 1901, s 37, which applies to an
+/// instrument through the Legislation Act 2003, s 13(1)(a)), and the flights
+/// it serves by itself are all within Australian territory (ss 10(c),
+/// 28(1)(c)). So the day asked about is the local day of the flight, and no
+/// time zone is worked out here.
+const CLASS_5_LAST_DAY: Date = day(2027, Month::February, 8);
+/// The exemption that ends then, as a pilot reads its name.
+const CLASS_5_EXEMPTION: &str = "CASA EX01/24";
+
+const fn day(year: i32, month: Month, day: u8) -> Date {
+    match Date::from_calendar_date(year, month, day) {
+        Ok(date) => date,
+        Err(_) => panic!("a day of the calendar"),
+    }
+}
+
+/// [`CLASS_5_LAST_DAY`] as a pilot reads it: "8 February 2027".
+pub(super) fn class_5_last_day() -> String {
+    let day = CLASS_5_LAST_DAY;
+    format!("{} {} {}", day.day(), day.month(), day.year())
+}
 
 /// The class 1 and class 2 medical certificates, in that order, each with
-/// its printed expiry date, the only date asked for.
+/// its printed expiry date, the only date asked for; then the class 5
+/// medical self-declaration, with its renewal date and its limits.
 pub(super) fn medicals() -> Vec<MedicalTerm> {
     [
         (
@@ -51,11 +93,70 @@ pub(super) fn medicals() -> Vec<MedicalTerm> {
         term: term(id, name),
         dates: vec![MedicalDate::Expiry],
     })
+    .chain([MedicalTerm::National {
+        term: term(CLASS_5, "class 5 medical self-declaration"),
+        dates: vec![MedicalDate::Renewal],
+        limits: Some(class_5_limits()),
+    }])
     .collect()
 }
 
-/// What every privilege lists: a class 1 or a class 2 medical certificate,
-/// any one of them (regs 61.405(1)(a), 61.410(1)(a)).
+/// The limits of a class 5 medical self-declaration, for the pilot to read:
+/// nothing checks whether a flight keeps to them. The words are the owner's
+/// (au-casa#193, the answers of 26 December 2026), each statement checked
+/// against CASA EX01/24 and corrected in two places, said below. One text serves
+/// a licence holder and a student pilot, whose conditions are in the same words
+/// (ss 28(1) and 10). In its order:
+///
+/// - what it is for: "the privileges of the licence" of the holder of a private
+///   or recreational one, "in a single-pilot operation" (ss 25(1), 26(1)), one
+///   that does not need 2 pilots (reg 61.010); and a student pilot's solo flight
+///   (ss 7(1), 8(1)). These are terms of the exemption, which no other pilot
+///   lifts, so they come before the limits;
+/// - the limits: "a private operation or permitted class 5 training", which is
+///   read as the "permitted class 5 flight training" that Schedule 1 defines, as
+///   it has no entry for the shorter term; the conditions of ss 28(1)(a) to (f)
+///   and 10(a) to (f); and not "in conjunction with an operational rating" (s
+///   28(2)). Schedule 1's training is Part 141 or 142's, which the text needn't
+///   say, as any other is a private operation (CASR Dictionary); and is without
+///   a "flight examiner" too, who tests and checks but as such gives no training
+///   (regs 61.195, 61.1265);
+/// - that a student pilot carries no passengers (the note to s 10; reg
+///   61.113(2)), as "two people" could suggest one;
+/// - who lifts the limits: another pilot in "a flight control seat", for the
+///   holder of a private or recreational pilot licence using it (s 28(3)).
+///   Nothing lifts them for a student pilot (s 10), nor on a flight test (s 20),
+///   a licence holder's for a rating included (s 16(1)), where the examiner could
+///   be taken for that other pilot: so "except on a flight test", added;
+/// - carrying a copy of the record (ss 14(1), 32(1));
+/// - its ends ([`last_day_in_force`]), so that the last day a host shows has its
+///   reason;
+/// - where to find the other conditions: "including", added, as those named are
+///   not all of them.
+///
+/// Left to the exemption, by the owner's decision: which flight tests it serves
+/// (ss 15, 16, 20), correcting lenses and the spare spectacles (ss 13, 23, 31),
+/// and when to notify CASA and surrender the record (ss 11, 21, 29), which ends
+/// it early (ss 7(1)(b), 8(1)(b), 25(1)(b), 26(1)(b)). Not named in the text
+/// either: not flying while impaired (ss 12, 22, 30).
+fn class_5_limits() -> String {
+    format!(
+        "For flights needing only one pilot, on a private or recreational licence or as a student \
+         pilot flying solo. Limits: private flights, or training with no instructor aboard; day \
+         VFR; below 10,000 feet; in Australia; under 2,000 kg maximum take-off weight; at most \
+         two people aboard (student pilots: no passengers); no formation, aerobatics or \
+         operational rating. For a licence holder, except on a flight test, the limits don't \
+         apply while another pilot at the controls is authorised to be pilot in command and has a \
+         current class 1 or 2 medical. Carry a copy of your record. Counts only before its \
+         renewal date, and not after {}, when {CLASS_5_EXEMPTION} ends. See it for the other \
+         conditions, including flight tests, glasses, and when to surrender your record.",
+        class_5_last_day()
+    )
+}
+
+/// What every privilege but a multi-crew pilot licence's own lists: a class 1
+/// or a class 2 medical certificate, any one of them (regs 61.405(1)(a),
+/// 61.410(1)(a)). A privilege by day under the VFR may list [`class_5`] too.
 ///
 /// A holder of a commercial, multi-crew or air transport pilot licence needs
 /// a class 1 to exercise its privileges (reg 61.415(1)), and a class 2 is
@@ -84,20 +185,45 @@ pub(super) fn class_1_only() -> Vec<(AuthorityId, TermId)> {
     vec![(casa(), TermId::new(CLASS_1))]
 }
 
-/// Whether `held`, one of CASA's class 1 or class 2 medical certificates, is
-/// in force on `on`: on any day up to and including its printed expiry date,
-/// as it "remains in force for the period set out in the certificate" (reg
-/// 67.205(2), (3)), and "current" is "in force" (reg 61.010). An extension
-/// (regs 67.215, 67.220) is recorded as the new expiry date. No step-down
-/// from class 1 to class 2 was found in Part 67, so the privilege and the
-/// date of birth are not read.
+/// The class 5 medical self-declaration, which a privilege lists beside
+/// [`any_class`] only by day under the VFR, and only where a private or
+/// recreational pilot licence that grants it is held: the exemptions are for
+/// "a person who holds a private pilot licence" and "a recreational pilot
+/// licence", to exercise "the privileges of the licence" (ss 25(1), 26(1)).
+/// `Held::class_5_serves` says where (au-casa#193).
+pub(super) fn class_5() -> (AuthorityId, TermId) {
+    (casa(), TermId::new(CLASS_5))
+}
+
+/// Whether `held`, one of CASA's medicals listed here, is in force on `on`.
 ///
-/// It answers only up to the expiry: no date of issue or examination is
-/// recorded, so a day before the certificate came into force (reg
-/// 67.205(1), (2)) also reads as in force.
+/// A class 1 or class 2 medical certificate is on any day up to and including
+/// its printed expiry date, as it "remains in force for the period set out in
+/// the certificate" (reg 67.205(2), (3)), and "current" is "in force" (reg
+/// 61.010). An extension (regs 67.215, 67.220) is recorded as the new expiry
+/// date. No step-down from class 1 to class 2 was found in Part 67, so the
+/// privilege and the date of birth are not read.
+///
+/// A class 5 medical self-declaration is on any day before its renewal date:
+/// an exemption is for a flight "conducted before the renewal date" (ss
+/// 7(1)(c), 8(1)(c), 25(1)(c), 26(1)(c)), so that day itself does not count.
+/// The notes to Parts 3 and 5 have the exemption lost once that date "has
+/// passed", which could count the day; the sections are followed. Nor is it
+/// on a day CASA EX01/24 is not in force ([`CLASS_5_FIRST_DAY`],
+/// [`CLASS_5_LAST_DAY`]). Which privileges it serves is their own list's to
+/// say, so the privilege is not read here either.
+/// **Known limits:** that the record has to be surrendered (ss 11(2), 29(2)),
+/// which ends the exemption, and that the pilot is impaired (ss 12, 30) are not
+/// recorded (pilot-logbook#370); nor is the least age of 16 (s 5) checked, as
+/// it is CASA's to check when it gives the record.
+///
+/// It answers only up to the end: no date of issue, examination or
+/// declaration is recorded, so a day before the certificate came into force
+/// (reg 67.205(1), (2)), or before CASA gave the record, also reads as in
+/// force.
 ///
 /// False for a medical that is not one of those, another authority's, and
-/// one with no expiry date.
+/// one without its date.
 pub(super) fn medical_in_force(held: &HeldMedical, _privilege: &PrivilegeId, on: Date) -> bool {
     in_force(held, on)
 }
@@ -105,11 +231,28 @@ pub(super) fn medical_in_force(held: &HeldMedical, _privilege: &PrivilegeId, on:
 /// `medical_in_force`'s rule, which no privilege changes, and which a student
 /// pilot's medical requirement (reg 61.114) reads too.
 pub(super) fn in_force(held: &HeldMedical, on: Date) -> bool {
-    held.authority == casa()
-        && [CLASS_1, CLASS_2].contains(&held.medical.as_str())
-        && held
-            .date(MedicalDate::Expiry)
-            .is_some_and(|expiry| on <= expiry)
+    last_day_in_force(held, on).is_some_and(|last| on <= last)
+}
+
+/// The last day `held` is in force, whether it is past or to come on `on`, by
+/// [`medical_in_force`]'s rule, which is read from it, so that the two cannot
+/// disagree: a class 1 or class 2 medical certificate's expiry date, and for a
+/// class 5 medical self-declaration the earlier of the day before its renewal
+/// date and [`CLASS_5_LAST_DAY`]. None for one that is not in force on `on` or
+/// any day before it.
+pub(super) fn last_day_in_force(held: &HeldMedical, on: Date) -> Option<Date> {
+    if held.authority != casa() {
+        return None;
+    }
+    match held.medical.as_str() {
+        CLASS_1 | CLASS_2 => held.date(MedicalDate::Expiry),
+        CLASS_5 => {
+            let before_renewal = held.date(MedicalDate::Renewal)?.previous_day()?;
+            let last = before_renewal.min(CLASS_5_LAST_DAY);
+            (CLASS_5_FIRST_DAY <= on.min(last)).then_some(last)
+        }
+        _ => None,
+    }
 }
 
 /// The caution for the holder of a commercial or air transport pilot licence
@@ -120,6 +263,12 @@ pub(super) fn in_force(held: &HeldMedical, on: Date) -> bool {
 /// 61.415(1)). One caution, naming the air transport pilot licence when both
 /// licences are held. None with a class 1 in force, whatever else is held,
 /// with no such licence, or with no class 2 in force.
+///
+/// A class 5 medical self-declaration changes none of it (au-casa#193): beside
+/// a class 2, both sentences stay true, as CASA EX01/24 names neither licence
+/// and does nothing for reg 61.415(1); and alone it is no class 2, and serves
+/// only the private or recreational pilot licence held too (ss 25(1), 26(1)),
+/// whose privileges list it with its limits.
 ///
 /// Not handled: a recreational aviation medical practitioner's certificate
 /// (reg 61.415(3)), which is not listed as a medical, and a medical exemption
@@ -167,10 +316,12 @@ mod tests {
     use std::collections::BTreeMap;
 
     use icao_shared_kernel::{AirlineTransportCategory, LicenceTitle, PrivateOrCommercialCategory};
+    use logbook_shared_kernel::{Expiry, LicensingAuthority};
     use rstest::rstest;
     use time::macros::date;
 
     use super::*;
+    use crate::logbook::Casa;
     use crate::NationalTitle;
 
     fn held(authority: AuthorityId, medical: &str, expiry: Option<Date>) -> HeldMedical {
@@ -187,7 +338,7 @@ mod tests {
 
     #[test]
     fn the_class_1_and_class_2_medical_certificates_are_listed_with_their_expiry() {
-        let listed: Vec<_> = medicals()
+        let listed: Vec<_> = medicals()[..2]
             .iter()
             .map(|medical| match medical {
                 MedicalTerm::Annex1 { class, term, dates } => (
@@ -196,7 +347,7 @@ mod tests {
                     term.name.clone(),
                     dates.clone(),
                 ),
-                MedicalTerm::National { .. } => panic!("no national medical is listed"),
+                MedicalTerm::National { .. } => panic!("Annex 1's come first"),
             })
             .collect();
         assert_eq!(
@@ -219,12 +370,37 @@ mod tests {
     }
 
     #[test]
-    fn every_privilege_may_rest_on_either_listed_medical() {
+    fn the_class_5_self_declaration_is_listed_last_with_its_renewal_date_and_limits() {
+        let expected = MedicalTerm::National {
+            term: term(
+                "class-5-medical-self-declaration",
+                "class 5 medical self-declaration",
+            ),
+            dates: vec![MedicalDate::Renewal],
+            limits: Some(
+                "For flights needing only one pilot, on a private or recreational licence or as a \
+                 student pilot flying solo. Limits: private flights, or training with no \
+                 instructor aboard; day VFR; below 10,000 feet; in Australia; under 2,000 kg \
+                 maximum take-off weight; at most two people aboard (student pilots: no \
+                 passengers); no formation, aerobatics or operational rating. For a licence \
+                 holder, except on a flight test, the limits don't apply while another pilot at \
+                 the controls is authorised to be pilot in command and has a current class 1 or 2 \
+                 medical. Carry a copy of your record. Counts only before its renewal date, and \
+                 not after 8 February 2027, when CASA EX01/24 ends. See it for the other \
+                 conditions, including flight tests, glasses, and when to surrender your record."
+                    .to_owned(),
+            ),
+        };
+        assert_eq!(medicals()[2..], [expected]);
+    }
+
+    #[test]
+    fn a_privilege_may_rest_on_any_listed_medical() {
         let listed: Vec<_> = medicals()
             .iter()
             .map(|medical| (casa(), medical.term().id.clone()))
             .collect();
-        assert_eq!(any_class(), listed);
+        assert_eq!([any_class(), vec![class_5()]].concat(), listed);
     }
 
     #[rstest]
@@ -261,6 +437,127 @@ mod tests {
             &privilege,
             on
         ));
+    }
+
+    #[rstest]
+    #[case::before_its_expiry(CLASS_1, date!(2027 - 03 - 30))]
+    #[case::on_its_expiry_day(CLASS_2, date!(2027 - 03 - 31))]
+    #[case::after_its_expiry(CLASS_1, date!(2027 - 04 - 01))]
+    #[case::long_after_its_expiry(CLASS_2, date!(2030 - 01 - 01))]
+    fn a_class_1_or_2_is_last_in_force_on_its_expiry_day(#[case] medical: &str, #[case] on: Date) {
+        let expiry = date!(2027 - 03 - 31);
+        let last_day = |held: HeldMedical| {
+            Casa::new().medical_last_day_in_force(
+                &held,
+                &PrivilegeId::new("under-the-ifr|aeroplane"),
+                on,
+                date!(1990 - 01 - 01),
+            )
+        };
+        assert_eq!(
+            last_day(held(casa(), medical, Some(expiry))),
+            Some(Expiry::On(expiry))
+        );
+        assert_eq!(last_day(held(casa(), medical, None)), None);
+        let other = AuthorityId::new("NZ", "CAA").unwrap();
+        assert_eq!(last_day(held(other, medical, Some(expiry))), None);
+    }
+
+    fn class_5_renewed_by(renewal: Date) -> HeldMedical {
+        HeldMedical::new(
+            casa(),
+            TermId::new(CLASS_5),
+            BTreeMap::from([(MedicalDate::Renewal, renewal)]),
+            Vec::new(),
+        )
+    }
+
+    /// `held`'s last day in force as of `on`, once it is seen to agree with
+    /// whether it is in force on `on`.
+    fn last_day(held: &HeldMedical, on: Date) -> Option<Date> {
+        let casa = Casa::new();
+        let privilege = PrivilegeId::new("by-day-under-the-vfr|single-engine-aeroplane");
+        let born = date!(1990 - 01 - 01);
+        let last = casa
+            .medical_last_day_in_force(held, &privilege, on, born)
+            .map(|last| match last {
+                Expiry::On(day) => day,
+                Expiry::Never => panic!("every one ends"),
+            });
+        assert_eq!(
+            casa.medical_in_force(held, &privilege, on, born),
+            last.is_some_and(|last| on <= last)
+        );
+        last
+    }
+
+    /// The day before each end, the end and the day after it: the renewal date
+    /// does not count (CASA EX01/24, s 25(1)(c)), and 8 February 2027 does (s
+    /// 2(b)), whichever comes first.
+    #[rstest]
+    #[case::renewed_before_the_repeal(
+        date!(2026 - 12 - 20),
+        date!(2026 - 12 - 19),
+        [(date!(2026 - 12 - 19), true), (date!(2026 - 12 - 20), false), (date!(2026 - 12 - 21), false)]
+    )]
+    #[case::repealed_before_the_renewal(
+        date!(2029 - 01 - 15),
+        date!(2027 - 02 - 08),
+        [(date!(2027 - 02 - 07), true), (date!(2027 - 02 - 08), true), (date!(2027 - 02 - 09), false)]
+    )]
+    #[case::repealed_before_the_renewal_which_is_past(
+        date!(2029 - 01 - 15),
+        date!(2027 - 02 - 08),
+        [(date!(2029 - 01 - 14), false), (date!(2029 - 01 - 15), false), (date!(2029 - 01 - 16), false)]
+    )]
+    #[case::renewed_on_the_last_day(
+        date!(2027 - 02 - 08),
+        date!(2027 - 02 - 07),
+        [(date!(2027 - 02 - 07), true), (date!(2027 - 02 - 08), false), (date!(2027 - 02 - 09), false)]
+    )]
+    #[case::renewed_the_day_after_the_last(
+        date!(2027 - 02 - 09),
+        date!(2027 - 02 - 08),
+        [(date!(2027 - 02 - 07), true), (date!(2027 - 02 - 08), true), (date!(2027 - 02 - 09), false)]
+    )]
+    fn a_class_5_ends_before_its_renewal_date_or_with_its_exemption(
+        #[case] renewal: Date,
+        #[case] last: Date,
+        #[case] days: [(Date, bool); 3],
+    ) {
+        let held = class_5_renewed_by(renewal);
+        for (on, in_force) in days {
+            assert_eq!(last_day(&held, on), Some(last), "{on}");
+            assert_eq!(super::in_force(&held, on), in_force, "{on}");
+        }
+    }
+
+    /// The exemption commenced on 9 February 2024 (s 2(a)), so a class 5 was in
+    /// force on no day before it, nor ever with a renewal date by then.
+    #[test]
+    fn a_class_5_is_in_force_on_no_day_before_its_exemption() {
+        let held = class_5_renewed_by(date!(2026 - 03 - 01));
+        assert_eq!(last_day(&held, date!(2024 - 02 - 08)), None);
+        let last = Some(date!(2026 - 02 - 28));
+        assert_eq!(last_day(&held, date!(2024 - 02 - 09)), last);
+        let of_one_day = class_5_renewed_by(date!(2024 - 02 - 10));
+        let first = Some(date!(2024 - 02 - 09));
+        assert_eq!(last_day(&of_one_day, date!(2024 - 02 - 10)), first);
+        let never = class_5_renewed_by(date!(2024 - 02 - 09));
+        assert_eq!(last_day(&never, date!(2024 - 02 - 08)), None);
+        assert_eq!(last_day(&never, date!(2026 - 12 - 26)), None);
+    }
+
+    #[test]
+    fn a_class_5_is_never_in_force_without_a_renewal_date_or_from_another_authority() {
+        let on = date!(2026 - 12 - 26);
+        // An expiry date is not its renewal date.
+        for expiry in [None, Some(CURRENT)] {
+            assert_eq!(last_day(&held(casa(), CLASS_5, expiry), on), None);
+        }
+        let mut others = class_5_renewed_by(CURRENT);
+        others.authority = AuthorityId::new("NZ", "CAA").unwrap();
+        assert_eq!(last_day(&others, on), None);
     }
 
     fn titles(titles: impl IntoIterator<Item = LicenceTitle>) -> Vec<LicenceTitleId> {
@@ -331,6 +628,20 @@ mod tests {
     ])]
     fn no_caution_without_a_class_2_in_force_alone(#[case] medicals: Vec<HeldMedical>) {
         assert!(medical_cautions(&titles([cpl(), atpl()]), &medicals, ON).is_empty());
+    }
+
+    /// A class 5 beside a class 2 leaves the caution as it is, and alone gives
+    /// none.
+    #[test]
+    fn a_class_5_changes_no_caution() {
+        let class_2 = held(casa(), CLASS_2, Some(CURRENT));
+        let class_5 = class_5_renewed_by(CURRENT);
+        assert!(super::in_force(&class_5, ON));
+        let cautions = |medicals: &[HeldMedical]| medical_cautions(&titles([cpl()]), medicals, ON);
+        let beside = cautions(&[class_5.clone(), class_2.clone()]);
+        assert_eq!(beside.len(), 1);
+        assert_eq!(beside, cautions(&[class_2]));
+        assert!(cautions(&[class_5]).is_empty());
     }
 
     #[test]

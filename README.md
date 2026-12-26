@@ -74,7 +74,9 @@ What is covered:
   and endorsements (the class ratings, the design feature endorsements, the
   instrument rating and its instrument endorsements, the private instrument
   rating and the night VFR rating), its minimum ages, and the medicals it
-  lists (the class 1 and class 2 medical certificates) with when one is in force,
+  lists (the class 1 and class 2 medical certificates, and the class 5 medical
+  self-declaration with its limits, until its exemption, CASA EX01/24, ends on 8
+  February 2027) with when one is in force and through which day,
   the approach type it declares beyond ICAO's (the DME or GNSS arrival procedure, which
   reg 61.870's checks count as an instrument approach operation),
   and the questions CASA asks about an entry and an assessment, with the
