@@ -29,9 +29,12 @@ use logbook_shared_kernel::{
 };
 
 use super::currency::left_out_until;
-use super::licence_titles::{held_term_ids, pilot_licences_with_category};
+use super::licence_titles::{
+    held_term_ids, pilot_licences_with_category, titles_with_part61_terms,
+};
 use super::{class_name, term};
 use crate::aircraft::{AircraftCategory, AircraftClassRating, DesignFeature};
+use crate::licence::FlightCrewLicence;
 
 /// The ratings and endorsements CASA issues, in Part 61's order: the
 /// aircraft class ratings (Division 61.L.3, one for each class of reg
@@ -252,6 +255,37 @@ impl InstrumentEndorsement {
             Self::Iap2D | Self::Iap3D => None,
         }
     }
+}
+
+/// The class ratings that go with `title`, by their ids: those of its category
+/// rating's category (reg 61.750(1)(b)), but for the multi-engine aeroplane one
+/// with a recreational pilot licence, since its applicant must hold a "private
+/// pilot licence, commercial pilot licence, multi-crew pilot licence or air
+/// transport pilot licence" (reg 61.750(2)). So the multi-crew pilot licence
+/// has both aeroplane ones, though its holder is not warned for having neither
+/// (`pilot_licences_with_category`). None for the glider pilot licence, which
+/// is not a pilot licence (regs 61.010, 61.750(1)(a)) and has no category
+/// rating, nor for a title CASA does not issue (the free balloon licence).
+pub(crate) fn class_ratings_for(title: &LicenceTitleId) -> Vec<TermId> {
+    let titles = titles_with_part61_terms();
+    let Some((_, part61)) = titles.into_iter().find(|(id, _)| id == title) else {
+        return Vec::new();
+    };
+    CLASSES
+        .into_iter()
+        .filter(|class| part61.category_rating == Some(class_category(*class)))
+        .filter(|class| {
+            *class != AircraftClassRating::MultiEngineAeroplane
+                || matches!(
+                    part61.licence,
+                    FlightCrewLicence::Private
+                        | FlightCrewLicence::Commercial
+                        | FlightCrewLicence::MultiCrew
+                        | FlightCrewLicence::AirTransport
+                )
+        })
+        .map(|class| TermId::new(class_rating_id(class)))
+        .collect()
 }
 
 /// The problems with what is held under one licence: its `titles` and the

@@ -234,3 +234,54 @@ fn the_kernels_rules_run_over_casas_titles() {
         ]
     );
 }
+
+/// The class ratings that go with each title (regs 61.020(1) and 61.750), by
+/// the title's id: a multi-engine aeroplane one with every aeroplane licence
+/// but the recreational (reg 61.750(2)). Each is listed among the ratings, in
+/// their order.
+#[test]
+fn each_title_has_the_class_ratings_its_holder_can_be_granted() {
+    let casa = Casa::new();
+    let listed: Vec<TermId> = casa
+        .ratings_and_endorsements()
+        .into_iter()
+        .map(|term| term.id)
+        .collect();
+    for title in titles() {
+        let id = title.term().id.as_str().to_owned();
+        let expected: &[&str] = match id.as_str() {
+            "recreational-aeroplane" => &["single-engine-aeroplane-class-rating"],
+            "private-aeroplane"
+            | "commercial-aeroplane"
+            | "multi-crew-aeroplane"
+            | "air-transport-aeroplane" => &[
+                "single-engine-aeroplane-class-rating",
+                "multi-engine-aeroplane-class-rating",
+            ],
+            "recreational-helicopter"
+            | "private-helicopter"
+            | "commercial-helicopter"
+            | "air-transport-helicopter" => &["single-engine-helicopter-class-rating"],
+            "recreational-gyroplane" | "private-gyroplane" | "commercial-gyroplane" => {
+                &["single-engine-gyroplane-class-rating"]
+            }
+            "private-powered-lift" | "commercial-powered-lift" | "air-transport-powered-lift" => {
+                &["powered-lift-aircraft-class-rating"]
+            }
+            "private-airship" | "commercial-airship" => &["airship-class-rating"],
+            "glider" => &[],
+            other => panic!("no class ratings are given for {other}"),
+        };
+        let fit = casa.class_ratings_for(&title.id());
+        let ids: Vec<&str> = fit.iter().map(TermId::as_str).collect();
+        assert_eq!(ids, expected, "{id}");
+        let in_order: Vec<TermId> = listed.iter().filter(|r| fit.contains(r)).cloned().collect();
+        assert_eq!(in_order, fit, "{id}");
+    }
+    for not_issued in [
+        LicenceTitleId::Annex1(LicenceTitle::FreeBalloon),
+        LicenceTitleId::National(TermId::new("recreational-airship")),
+    ] {
+        assert_eq!(casa.class_ratings_for(&not_issued), []);
+    }
+}

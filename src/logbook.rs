@@ -242,6 +242,15 @@ impl LicensingAuthority for Casa {
         ratings_and_endorsements::ratings_and_endorsements()
     }
 
+    /// The aircraft class ratings of the title's category, those its holder
+    /// can be granted (reg 61.750): for an aeroplane title, the single-engine
+    /// and the multi-engine one, but only the single-engine one for the
+    /// recreational pilot licence (reg 61.750(2)); one for any other category
+    /// rating; none for the glider pilot licence.
+    fn class_ratings_for(&self, title: &LicenceTitleId) -> Vec<TermId> {
+        ratings_and_endorsements::class_ratings_for(title)
+    }
+
     /// A refusal at the instrument rating for each part of table 61.890 that
     /// has none of its instrument endorsements held with it (reg
     /// 61.885(1)(b)(i) and (ii)), reported at the rating the missing

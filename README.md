@@ -73,7 +73,7 @@ What is covered:
   (regs 61.475 and 61.160(b)(iii); a host checks for another authority's licence itself), CASA's own totals, the titles of licence it issues, each with an id, its ratings
   and endorsements (the class ratings, the design feature endorsements, the
   instrument rating and its instrument endorsements, the private instrument
-  rating and the night VFR rating), its minimum ages, and the medicals it
+  rating and the night VFR rating), the class ratings that go with each title (reg 61.750), its minimum ages, and the medicals it
   lists (the class 1 and class 2 medical certificates, and the class 5 medical
   self-declaration with its limits, until its exemption, CASA EX01/24, ends on 8
   February 2027) with when one is in force and through which day,

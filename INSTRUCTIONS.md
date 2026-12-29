@@ -134,7 +134,11 @@ answers one such question:
   pilot licence title of each category with class ratings, reg 61.020(1),
   when none of that category's class ratings is held, reg 61.375(3), as a
   type rating may serve instead and is not listed yet, #101; not the
-  multi-crew pilot licence, whose holders hold a type rating), which entry fields it asks
+  multi-crew pilot licence, whose holders hold a type rating), which class
+  ratings go with one title (`class_ratings_for`, pilot-logbook#682: those of
+  its category that its holder can be granted, reg 61.750, so no multi-engine
+  aeroplane one with a recreational pilot licence, reg 61.750(2), and both
+  aeroplane ones with the multi-crew pilot licence, which (2) names), which entry fields it asks
   (`entry_fields`, au-casa#128: instructor time of a holder of a flight
   instructor rating, or on a session of a holder of a simulator instructor
   rating, regs 61.345(3)(g) and (4)(d); examiner time of a holder of a flight
