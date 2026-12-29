@@ -52,8 +52,11 @@ answers one such question:
   beside the kernel's titles: a consumer stores them with the licence, keyed
   by its identity, and the kernel stays the source for what Annex 1 can say.
   `Casa` supplies them through `LicensingAuthority::licence_titles`: Annex 1's
-  titles CASA issues, each under its Part 61 name, then the `NationalTitle`s
-  with their minimum ages. `minimum_ages` is Annex 1's own table
+  titles CASA issues, each under its Part 61 name, and the `NationalTitle`s
+  with their minimum ages, in the order a pilot looks for them (au-casa#198):
+  by category, aeroplane first, and in each by licence, recreational first,
+  with the glider pilot licence last. Only that list is in this order: nothing
+  else au-casa answers goes by it. `minimum_ages` is Annex 1's own table
   (`MinimumAges::default()`), which CASA's regs 61.515(1), 61.580(1),
   61.655(1), 61.700(1) and 61.1540(1) agree with; a test holds each to its
   regulation, so the test fails when au-casa takes up a kernel whose default differs from Part 61 (a consumer resolving a newer kernel patch is not stopped by it).
@@ -131,7 +134,11 @@ answers one such question:
   pilot licence title of each category with class ratings, reg 61.020(1),
   when none of that category's class ratings is held, reg 61.375(3), as a
   type rating may serve instead and is not listed yet, #101; not the
-  multi-crew pilot licence, whose holders hold a type rating), which entry fields it asks
+  multi-crew pilot licence, whose holders hold a type rating), which class
+  ratings go with one title (`class_ratings_for`, pilot-logbook#682: those of
+  its category that its holder can be granted, reg 61.750, so no multi-engine
+  aeroplane one with a recreational pilot licence, reg 61.750(2), and both
+  aeroplane ones with the multi-crew pilot licence, which (2) names), which entry fields it asks
   (`entry_fields`, au-casa#128: instructor time of a holder of a flight
   instructor rating, or on a session of a holder of a simulator instructor
   rating, regs 61.345(3)(g) and (4)(d); examiner time of a holder of a flight
@@ -560,7 +567,7 @@ lint` and `make test` run with the default features, with neither, with
   groups a flight's entries, asserts the same result for both orders.
 
 `icao-shared-kernel`, logbook-shared-kernel and aircraft-type-descriptions
-are taken by a caret range (`^0.9`, `^0.23.0` and `^0.1.0`), not pinned exactly
+are taken by a caret range (`^0.9`, `^0.23.1` and `^0.1.0`), not pinned exactly
 (au-casa#24): sibling country crates (nz-caa and the like) depend on them
 too, and a consumer such as a logbook imports several at once. Exact pins on
 different patches cannot be resolved together; with caret ranges Cargo builds

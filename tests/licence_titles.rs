@@ -11,10 +11,12 @@ use std::collections::BTreeSet;
 
 use au_casa::logbook::Casa;
 use au_casa::part61_term;
-use icao_shared_kernel::{IssuedTitle, IssuingState, Licence, LicenceTitle, MinimumAges};
+use icao_shared_kernel::{
+    IssuedTitle, IssuingState, Licence, LicenceTitle, MinimumAges, PrivateOrCommercialCategory,
+};
 use logbook_shared_kernel::{
-    HeldLicenceTitle, LicenceTitleId, LicenceTitleProblem, LicenceTitleTerm, LicensingAuthority,
-    TermId,
+    HeldLicenceTitle, LicenceProblemAt, LicenceTitleId, LicenceTitleProblem, LicenceTitleTerm,
+    LicensingAuthority, TermId,
 };
 use time::macros::date;
 
@@ -22,9 +24,8 @@ fn titles() -> Vec<LicenceTitleTerm> {
     Casa::new().licence_titles()
 }
 
-/// Each title's id and name, Annex 1's in its order and then the national
-/// titles. The ids are kept by a host, so this list is what a release may not
-/// change.
+/// Each title's id and name, by category and then by licence (au-casa#198).
+/// The ids are kept by a host, so they are what a release may not change.
 #[test]
 fn lists_every_title_with_its_id_and_part61_name() {
     let listed: Vec<(String, String)> = titles()
@@ -38,36 +39,16 @@ fn lists_every_title_with_its_id_and_part61_name() {
         .collect();
     let expected = [
         (
+            "recreational-aeroplane",
+            "recreational pilot licence, aeroplane category rating",
+        ),
+        (
             "private-aeroplane",
             "private pilot licence, aeroplane category rating",
         ),
         (
-            "private-airship",
-            "private pilot licence, airship category rating",
-        ),
-        (
-            "private-helicopter",
-            "private pilot licence, helicopter category rating",
-        ),
-        (
-            "private-powered-lift",
-            "private pilot licence, powered-lift aircraft category rating",
-        ),
-        (
             "commercial-aeroplane",
             "commercial pilot licence, aeroplane category rating",
-        ),
-        (
-            "commercial-airship",
-            "commercial pilot licence, airship category rating",
-        ),
-        (
-            "commercial-helicopter",
-            "commercial pilot licence, helicopter category rating",
-        ),
-        (
-            "commercial-powered-lift",
-            "commercial pilot licence, powered-lift aircraft category rating",
         ),
         (
             "multi-crew-aeroplane",
@@ -78,37 +59,76 @@ fn lists_every_title_with_its_id_and_part61_name() {
             "air transport pilot licence, aeroplane category rating",
         ),
         (
+            "recreational-helicopter",
+            "recreational pilot licence, helicopter category rating",
+        ),
+        (
+            "private-helicopter",
+            "private pilot licence, helicopter category rating",
+        ),
+        (
+            "commercial-helicopter",
+            "commercial pilot licence, helicopter category rating",
+        ),
+        (
             "air-transport-helicopter",
             "air transport pilot licence, helicopter category rating",
         ),
         (
-            "air-transport-powered-lift",
-            "air transport pilot licence, powered-lift aircraft category rating",
-        ),
-        ("glider", "glider pilot licence"),
-        (
-            "commercial-gyroplane",
-            "commercial pilot licence, gyroplane category rating",
+            "recreational-gyroplane",
+            "recreational pilot licence, gyroplane category rating",
         ),
         (
             "private-gyroplane",
             "private pilot licence, gyroplane category rating",
         ),
         (
-            "recreational-aeroplane",
-            "recreational pilot licence, aeroplane category rating",
+            "commercial-gyroplane",
+            "commercial pilot licence, gyroplane category rating",
         ),
         (
-            "recreational-helicopter",
-            "recreational pilot licence, helicopter category rating",
+            "private-powered-lift",
+            "private pilot licence, powered-lift aircraft category rating",
         ),
         (
-            "recreational-gyroplane",
-            "recreational pilot licence, gyroplane category rating",
+            "commercial-powered-lift",
+            "commercial pilot licence, powered-lift aircraft category rating",
         ),
+        (
+            "air-transport-powered-lift",
+            "air transport pilot licence, powered-lift aircraft category rating",
+        ),
+        (
+            "private-airship",
+            "private pilot licence, airship category rating",
+        ),
+        (
+            "commercial-airship",
+            "commercial pilot licence, airship category rating",
+        ),
+        ("glider", "glider pilot licence"),
     ]
     .map(|(id, name)| (id.to_owned(), name.to_owned()));
     assert_eq!(listed, expected);
+}
+
+/// The warnings follow the titles as they are given, and not the order of the
+/// list.
+#[test]
+fn warnings_are_in_the_order_the_titles_are_held() {
+    let national = |id| LicenceTitleId::National(TermId::new(id));
+    let held = [
+        national("commercial-gyroplane"),
+        LicenceTitleId::Annex1(LicenceTitle::Private(PrivateOrCommercialCategory::Airship)),
+        national("recreational-helicopter"),
+        national("recreational-aeroplane"),
+    ];
+    let at: Vec<LicenceProblemAt> = Casa::new()
+        .licence_problems(&held, &[])
+        .into_iter()
+        .map(|problem| problem.at)
+        .collect();
+    assert_eq!(at, held.map(LicenceProblemAt::Title));
 }
 
 #[test]
@@ -154,11 +174,11 @@ fn national_titles_carry_their_licences_minimum_ages() {
     assert_eq!(
         ages,
         [
-            ("commercial-gyroplane".to_owned(), 18),   // reg 61.580(1)
-            ("private-gyroplane".to_owned(), 17),      // reg 61.515(1)
             ("recreational-aeroplane".to_owned(), 16), // reg 61.475(1)
             ("recreational-helicopter".to_owned(), 16),
             ("recreational-gyroplane".to_owned(), 16),
+            ("private-gyroplane".to_owned(), 17), // reg 61.515(1)
+            ("commercial-gyroplane".to_owned(), 18), // reg 61.580(1)
         ]
     );
 }
@@ -213,4 +233,55 @@ fn the_kernels_rules_run_over_casas_titles() {
             },
         ]
     );
+}
+
+/// The class ratings that go with each title (regs 61.020(1) and 61.750), by
+/// the title's id: a multi-engine aeroplane one with every aeroplane licence
+/// but the recreational (reg 61.750(2)). Each is listed among the ratings, in
+/// their order.
+#[test]
+fn each_title_has_the_class_ratings_its_holder_can_be_granted() {
+    let casa = Casa::new();
+    let listed: Vec<TermId> = casa
+        .ratings_and_endorsements()
+        .into_iter()
+        .map(|term| term.id)
+        .collect();
+    for title in titles() {
+        let id = title.term().id.as_str().to_owned();
+        let expected: &[&str] = match id.as_str() {
+            "recreational-aeroplane" => &["single-engine-aeroplane-class-rating"],
+            "private-aeroplane"
+            | "commercial-aeroplane"
+            | "multi-crew-aeroplane"
+            | "air-transport-aeroplane" => &[
+                "single-engine-aeroplane-class-rating",
+                "multi-engine-aeroplane-class-rating",
+            ],
+            "recreational-helicopter"
+            | "private-helicopter"
+            | "commercial-helicopter"
+            | "air-transport-helicopter" => &["single-engine-helicopter-class-rating"],
+            "recreational-gyroplane" | "private-gyroplane" | "commercial-gyroplane" => {
+                &["single-engine-gyroplane-class-rating"]
+            }
+            "private-powered-lift" | "commercial-powered-lift" | "air-transport-powered-lift" => {
+                &["powered-lift-aircraft-class-rating"]
+            }
+            "private-airship" | "commercial-airship" => &["airship-class-rating"],
+            "glider" => &[],
+            other => panic!("no class ratings are given for {other}"),
+        };
+        let fit = casa.class_ratings_for(&title.id());
+        let ids: Vec<&str> = fit.iter().map(TermId::as_str).collect();
+        assert_eq!(ids, expected, "{id}");
+        let in_order: Vec<TermId> = listed.iter().filter(|r| fit.contains(r)).cloned().collect();
+        assert_eq!(in_order, fit, "{id}");
+    }
+    for not_issued in [
+        LicenceTitleId::Annex1(LicenceTitle::FreeBalloon),
+        LicenceTitleId::National(TermId::new("recreational-airship")),
+    ] {
+        assert_eq!(casa.class_ratings_for(&not_issued), []);
+    }
 }
