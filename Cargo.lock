@@ -312,9 +312,9 @@ checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
 
 [[package]]
 name = "logbook-shared-kernel"
-version = "0.23.0"
+version = "0.23.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5edb04af61fdb5899edb729154d07fc5e77e3d9c81226acc18feee1a93def917"
+checksum = "d096ddd22025abf5490704e874d4fd1b5dd534b3af85de7960aac654b0345331"
 dependencies = [
  "aircraft-type-descriptions",
  "icao-shared-kernel",
