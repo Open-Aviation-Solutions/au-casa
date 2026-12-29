@@ -52,8 +52,11 @@ answers one such question:
   beside the kernel's titles: a consumer stores them with the licence, keyed
   by its identity, and the kernel stays the source for what Annex 1 can say.
   `Casa` supplies them through `LicensingAuthority::licence_titles`: Annex 1's
-  titles CASA issues, each under its Part 61 name, then the `NationalTitle`s
-  with their minimum ages. `minimum_ages` is Annex 1's own table
+  titles CASA issues, each under its Part 61 name, and the `NationalTitle`s
+  with their minimum ages, in the order a pilot looks for them (au-casa#198):
+  by category, aeroplane first, and in each by licence, recreational first,
+  with the glider pilot licence last. Only that list is in this order: nothing
+  else au-casa answers goes by it. `minimum_ages` is Annex 1's own table
   (`MinimumAges::default()`), which CASA's regs 61.515(1), 61.580(1),
   61.655(1), 61.700(1) and 61.1540(1) agree with; a test holds each to its
   regulation, so the test fails when au-casa takes up a kernel whose default differs from Part 61 (a consumer resolving a newer kernel patch is not stopped by it).

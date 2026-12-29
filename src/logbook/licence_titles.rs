@@ -31,22 +31,53 @@ use super::category_id;
 use crate::aircraft::AircraftCategory;
 use crate::licence::{part61_term, FlightCrewLicence, NationalTitle, Part61Term};
 
-/// Every title of licence CASA issues: Annex 1's, each under its Part 61 name
-/// and in Annex 1's order, and then the national titles.
+/// Every title of licence CASA issues, Annex 1's and the national ones alike,
+/// each under its Part 61 name, in the order a pilot looks for them
+/// ([`place`]; au-casa#198).
 pub(crate) fn licence_titles() -> Vec<LicenceTitleTerm> {
     let annex_1 = ANNEX_1_TITLES.into_iter().filter_map(|title| {
-        part61_term(title).map(|part61| LicenceTitleTerm::Annex1 {
-            title,
-            term: term(part61),
+        part61_term(title).map(|part61| {
+            let term = term(part61);
+            (place(part61), LicenceTitleTerm::Annex1 { title, term })
         })
     });
-    let national = NATIONAL_TITLES
-        .into_iter()
-        .map(|title| LicenceTitleTerm::National {
-            term: term(title.part61_term()),
+    let national = NATIONAL_TITLES.into_iter().map(|title| {
+        let part61 = title.part61_term();
+        let title = LicenceTitleTerm::National {
+            term: term(part61),
             minimum_age: title.minimum_age(),
-        });
-    annex_1.chain(national).collect()
+        };
+        (place(part61), title)
+    });
+    let mut titles: Vec<_> = annex_1.chain(national).collect();
+    titles.sort_by_key(|(place, _)| *place);
+    titles.into_iter().map(|(_, title)| title).collect()
+}
+
+/// A title's place in [`licence_titles`]: by its category, aeroplane first and
+/// the glider pilot licence, which has none, last; and in each category by
+/// its licence, from the recreational to the air transport pilot licence.
+fn place(part61: Part61Term) -> (u8, u8) {
+    // Exhaustive, so a category or a licence added here is a decision.
+    let category = match part61.category_rating {
+        Some(AircraftCategory::Aeroplane) => 0,
+        Some(AircraftCategory::Helicopter) => 1,
+        Some(AircraftCategory::Gyroplane) => 2,
+        Some(AircraftCategory::PoweredLift) => 3,
+        Some(AircraftCategory::Airship) => 4,
+        // No title is in this category: a sailplane is flown on the glider
+        // pilot licence, which has no category rating.
+        Some(AircraftCategory::RegisteredSailplane) | None => 5,
+    };
+    let licence = match part61.licence {
+        FlightCrewLicence::Recreational => 0,
+        FlightCrewLicence::Private => 1,
+        FlightCrewLicence::Commercial => 2,
+        FlightCrewLicence::MultiCrew => 3,
+        FlightCrewLicence::AirTransport => 4,
+        FlightCrewLicence::Glider => 5,
+    };
+    (category, licence)
 }
 
 /// Whether `held` holds a pilot licence with the category rating for
@@ -84,7 +115,9 @@ pub(crate) fn pilot_licences_in(
         .collect()
 }
 
-/// Every title of the kernel and of CASA's own, each with its Part 61 term.
+/// Every title of the kernel and of CASA's own, each with its Part 61 term,
+/// to look one up: Annex 1's in its order and then the national titles, not
+/// the order of [`licence_titles`].
 pub(super) fn titles_with_part61_terms() -> Vec<(LicenceTitleId, Part61Term)> {
     let annex_1 = ANNEX_1_TITLES.into_iter().filter_map(|title| {
         part61_term(title).map(|part61| (LicenceTitleId::Annex1(title), part61))

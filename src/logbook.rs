@@ -215,9 +215,12 @@ impl LicensingAuthority for Casa {
     }
 
     /// Annex 1's titles CASA issues, each under its Part 61 name (every one
-    /// but the free balloon licence, which CASA does not issue), and then
-    /// the five national titles, each with its licence's minimum age (regs
-    /// 61.475(1), 61.515(1) and 61.580(1)). Each has a stable id.
+    /// but the free balloon licence, which CASA does not issue), and the five
+    /// national titles, each with its licence's minimum age (regs 61.475(1),
+    /// 61.515(1) and 61.580(1)). Each has a stable id. They are in the order a
+    /// pilot looks for them: by category (aeroplane, helicopter, gyroplane,
+    /// powered-lift aircraft, airship), in each from the recreational to the
+    /// air transport pilot licence, and then the glider pilot licence.
     fn licence_titles(&self) -> Vec<LicenceTitleTerm> {
         licence_titles::licence_titles()
     }
