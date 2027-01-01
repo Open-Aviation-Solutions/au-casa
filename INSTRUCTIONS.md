@@ -672,8 +672,8 @@ readings, the owner's where au-casa#178 records them:
   host that asks about this privilege is told what the card says; a test holds
   the two and the last day together for every medical listed. What it permits is
   narrower than the privilege (s 10), and nothing checks whether a flight keeps
-  to it: the note says to keep within its limits, which a host shows from
-  `medicals` (au-casa#193).
+  to it: the note says to keep within its limits, and `medicals` gives a host
+  where they are (au-casa#193, au-casa#201).
 - **The operator's assessment** never expires, as reg 61.1225(4) asks for it
   before the first solo flight of its kind.
 
@@ -829,8 +829,9 @@ sections these are:
   (Acts Interpretation Act 1901, s 37; Legislation Act 2003, s 13(1)(a)), so
   the host asks about the flight's local day. After it, a class 5 isn't counted
   until a replacement is registered (the owner, on au-casa#179); the day is
-  `CLASS_5_LAST_DAY`, for au-casa#192 to change, and the texts a pilot reads are
-  written from it; its comment names the documentation to change by hand.
+  `CLASS_5_LAST_DAY`, for au-casa#192 to change with `CLASS_5_EXEMPTION`, the
+  exemption's name: the student pilot's note gives the day, and the limits' text
+  the name. Its comment names the documentation to change by hand.
 - **Its limits** (ss 28(1), 28(2), 28(3) and 10) are not written out for the
   pilot: the text is one sentence that refers to the exemption, by the owner's
   decision (au-casa#201), whole, so that a host shows it as it is. Another

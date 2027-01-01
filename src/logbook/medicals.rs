@@ -73,7 +73,7 @@ pub(super) fn class_5_last_day() -> String {
 
 /// The class 1 and class 2 medical certificates, in that order, each with
 /// its printed expiry date, the only date asked for; then the class 5
-/// medical self-declaration, with its renewal date and its limits.
+/// medical self-declaration, with its renewal date and where its limits are.
 pub(super) fn medicals() -> Vec<MedicalTerm> {
     [
         (
@@ -113,8 +113,12 @@ pub(super) fn medicals() -> Vec<MedicalTerm> {
 ///   licence, lifted by another pilot at the controls (s 28(3)), but not on a
 ///   flight test (s 20);
 /// - s 10(a) to (f) for a student pilot, which nothing lifts;
-/// - ss 25(1), 26(1), 7(1) and 8(1) for what it is for, and its ends
+/// - ss 25(1), 26(1), 7(1) and 8(1) for what it is for, and its ends, with s 2(b)
 ///   ([`last_day_in_force`]).
+///
+/// The conditions beside the limits: carrying a copy of the record (ss 14(1),
+/// 32(1)), correcting lenses (ss 13, 23, 31), not flying while impaired (ss 12,
+/// 22, 30), and surrendering the record (ss 11, 21, 29).
 fn class_5_limits() -> String {
     format!("Class 5 medical: see {CLASS_5_EXEMPTION} for its limits.")
 }
