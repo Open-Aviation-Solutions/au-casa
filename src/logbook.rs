@@ -333,7 +333,7 @@ impl LicensingAuthority for Casa {
     /// The class 1 and class 2 medical certificates (reg 67.205), as Annex
     /// 1's classes 1 and 2, in Part 61's words (reg 61.415), each with its
     /// printed expiry date; and the class 5 medical self-declaration (CASA
-    /// EX01/24), a national medical with its renewal date and its limits, a
+    /// EX01/24), a national medical with its renewal date and where its limits are, a
     /// text for the pilot that nothing checks a flight against. Not yet every
     /// medical CASA issues or accepts: see `logbook::medicals`.
     fn medicals(&self) -> Vec<MedicalTerm> {

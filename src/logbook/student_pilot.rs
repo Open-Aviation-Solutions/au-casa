@@ -216,9 +216,9 @@ pub(super) fn birthday(years: i32, date_of_birth: Option<Date>) -> Option<Date> 
 /// same rule as `medical_in_force`, so the two agree (au-casa#193).
 ///
 /// What a class 5 permits is narrower than this privilege (s 10), and nothing
-/// checks whether a flight keeps to it: the note sends the pilot to its limits,
-/// which a host shows from `medicals`. It gives the least age CASA gives one at
-/// (s 5), a year above this card's own, which is not checked. The other
+/// checks whether a flight keeps to it: the note says to keep within its
+/// limits, and `medicals` gives a host where they are. It gives the least age
+/// CASA gives one at (s 5), a year above this card's own, which is not checked. The other
 /// alternatives are not listed as medicals (`logbook::medicals`), so the note
 /// says they may serve (the owner, on pilot-logbook#551).
 fn medical(medicals: &[HeldMedical], as_of: Date) -> StudentPilotRequirement {

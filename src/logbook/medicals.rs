@@ -73,7 +73,7 @@ pub(super) fn class_5_last_day() -> String {
 
 /// The class 1 and class 2 medical certificates, in that order, each with
 /// its printed expiry date, the only date asked for; then the class 5
-/// medical self-declaration, with its renewal date and its limits.
+/// medical self-declaration, with its renewal date and where its limits are.
 pub(super) fn medicals() -> Vec<MedicalTerm> {
     [
         (
@@ -101,57 +101,26 @@ pub(super) fn medicals() -> Vec<MedicalTerm> {
     .collect()
 }
 
-/// The limits of a class 5 medical self-declaration, for the pilot to read:
-/// nothing checks whether a flight keeps to them. The words are the owner's
-/// (au-casa#193, the answers of 26 December 2026), each statement checked
-/// against CASA EX01/24 and corrected in two places, said below. One text serves
-/// a licence holder and a student pilot, whose conditions are in the same words
-/// (ss 28(1) and 10). In its order:
+/// Where a pilot finds the limits of a class 5 medical self-declaration: a
+/// reference to the exemption and no more, by the owner's decision (au-casa#201),
+/// as the limits themselves are too much text for an app. It is a whole
+/// sentence, with the medical's short name, so that a host shows it as it is.
+/// Nothing checks whether a flight keeps to the limits.
 ///
-/// - what it is for: "the privileges of the licence" of the holder of a private
-///   or recreational one, "in a single-pilot operation" (ss 25(1), 26(1)), one
-///   that does not need 2 pilots (reg 61.010); and a student pilot's solo flight
-///   (ss 7(1), 8(1)). These are terms of the exemption, which no other pilot
-///   lifts, so they come before the limits;
-/// - the limits: "a private operation or permitted class 5 training", which is
-///   read as the "permitted class 5 flight training" that Schedule 1 defines, as
-///   it has no entry for the shorter term; the conditions of ss 28(1)(a) to (f)
-///   and 10(a) to (f); and not "in conjunction with an operational rating" (s
-///   28(2)). Schedule 1's training is Part 141 or 142's, which the text needn't
-///   say, as any other is a private operation (CASR Dictionary); and is without
-///   a "flight examiner" too, who tests and checks but as such gives no training
-///   (regs 61.195, 61.1265);
-/// - that a student pilot carries no passengers (the note to s 10; reg
-///   61.113(2)), as "two people" could suggest one;
-/// - who lifts the limits: another pilot in "a flight control seat", for the
-///   holder of a private or recreational pilot licence using it (s 28(3)).
-///   Nothing lifts them for a student pilot (s 10), nor on a flight test (s 20),
-///   a licence holder's for a rating included (s 16(1)), where the examiner could
-///   be taken for that other pilot: so "except on a flight test", added;
-/// - carrying a copy of the record (ss 14(1), 32(1));
-/// - its ends ([`last_day_in_force`]), so that the last day a host shows has its
-///   reason;
-/// - where to find the other conditions: "including", added, as those named are
-///   not all of them.
+/// They are in CASA EX01/24 at:
 ///
-/// Left to the exemption, by the owner's decision: which flight tests it serves
-/// (ss 15, 16, 20), correcting lenses and the spare spectacles (ss 13, 23, 31),
-/// and when to notify CASA and surrender the record (ss 11, 21, 29), which ends
-/// it early (ss 7(1)(b), 8(1)(b), 25(1)(b), 26(1)(b)). Not named in the text
-/// either: not flying while impaired (ss 12, 22, 30).
+/// - s 28(1)(a) to (f) and (2) for the holder of a private or recreational
+///   licence, lifted by another pilot at the controls (s 28(3)), but not on a
+///   flight test (s 20);
+/// - s 10(a) to (f) for a student pilot, which nothing lifts;
+/// - ss 25(1), 26(1), 7(1) and 8(1) for what it is for, and its ends, with s 2(b)
+///   ([`last_day_in_force`]).
+///
+/// The conditions beside the limits: carrying a copy of the record (ss 14(1),
+/// 32(1)), correcting lenses (ss 13, 23, 31), not flying while impaired (ss 12,
+/// 22, 30), and surrendering the record (ss 11, 21, 29).
 fn class_5_limits() -> String {
-    format!(
-        "For flights needing only one pilot, on a private or recreational licence or as a student \
-         pilot flying solo. Limits: private flights, or training with no instructor aboard; day \
-         VFR; below 10,000 feet; in Australia; under 2,000 kg maximum take-off weight; at most \
-         two people aboard (student pilots: no passengers); no formation, aerobatics or \
-         operational rating. For a licence holder, except on a flight test, the limits don't \
-         apply while another pilot at the controls is authorised to be pilot in command and has a \
-         current class 1 or 2 medical. Carry a copy of your record. Counts only before its \
-         renewal date, and not after {}, when {CLASS_5_EXEMPTION} ends. See it for the other \
-         conditions, including flight tests, glasses, and when to surrender your record.",
-        class_5_last_day()
-    )
+    format!("Class 5 medical: see {CLASS_5_EXEMPTION} for its limits.")
 }
 
 /// What every privilege but a multi-crew pilot licence's own lists: a class 1
@@ -377,19 +346,7 @@ mod tests {
                 "class 5 medical self-declaration",
             ),
             dates: vec![MedicalDate::Renewal],
-            limits: Some(
-                "For flights needing only one pilot, on a private or recreational licence or as a \
-                 student pilot flying solo. Limits: private flights, or training with no \
-                 instructor aboard; day VFR; below 10,000 feet; in Australia; under 2,000 kg \
-                 maximum take-off weight; at most two people aboard (student pilots: no \
-                 passengers); no formation, aerobatics or operational rating. For a licence \
-                 holder, except on a flight test, the limits don't apply while another pilot at \
-                 the controls is authorised to be pilot in command and has a current class 1 or 2 \
-                 medical. Carry a copy of your record. Counts only before its renewal date, and \
-                 not after 8 February 2027, when CASA EX01/24 ends. See it for the other \
-                 conditions, including flight tests, glasses, and when to surrender your record."
-                    .to_owned(),
-            ),
+            limits: Some("Class 5 medical: see CASA EX01/24 for its limits.".to_owned()),
         };
         assert_eq!(medicals()[2..], [expected]);
     }

@@ -672,8 +672,8 @@ readings, the owner's where au-casa#178 records them:
   host that asks about this privilege is told what the card says; a test holds
   the two and the last day together for every medical listed. What it permits is
   narrower than the privilege (s 10), and nothing checks whether a flight keeps
-  to it: the note says to keep within its limits, which a host shows from
-  `medicals` (au-casa#193).
+  to it: the note says to keep within its limits, and `medicals` gives a host
+  where they are (au-casa#193, au-casa#201).
 - **The operator's assessment** never expires, as reg 61.1225(4) asks for it
   before the first solo flight of its kind.
 
@@ -829,19 +829,14 @@ sections these are:
   (Acts Interpretation Act 1901, s 37; Legislation Act 2003, s 13(1)(a)), so
   the host asks about the flight's local day. After it, a class 5 isn't counted
   until a replacement is registered (the owner, on au-casa#179); the day is
-  `CLASS_5_LAST_DAY`, for au-casa#192 to change, and the texts a pilot reads are
-  written from it; its comment names the documentation to change by hand.
-- **Its limits** (ss 28(1), 28(2), 28(3) and 10) are one text for the pilot, in
-  the owner's words (au-casa#193), the same for a licence holder and a student
-  pilot. Before them, as no other pilot lifts it, is what it is for: the
-  privileges of a private or recreational pilot licence in a single-pilot
-  operation (ss 25(1), 26(1)), or a student pilot's solo flight (ss 7(1), 8(1)),
-  with no passengers (reg 61.113(2)). Another pilot at the controls lifts the
-  limits only for a holder using the licence (s 28(3)), never for a student
-  pilot (s 10) or on a flight test (s 20). It also says to carry a copy of the
-  record (ss 14(1), 32(1)) and when it ends. For the rest it points to the
-  exemption, as the owner decided: flight tests (ss 15, 16, 20), correcting
-  lenses (ss 13, 23, 31), and when to surrender the record (ss 11, 21, 29).
+  `CLASS_5_LAST_DAY`, for au-casa#192 to change with `CLASS_5_EXEMPTION`, the
+  exemption's name: the student pilot's note gives the day, and the limits' text
+  the name. Its comment names the documentation to change by hand.
+- **Its limits** (ss 28(1), 28(2), 28(3) and 10) are not written out for the
+  pilot: the text is one sentence that refers to the exemption, by the owner's
+  decision (au-casa#201), whole, so that a host shows it as it is. Another
+  pilot at the controls lifts them only for a holder using the licence
+  (s 28(3)), never for a student pilot (s 10) or on a flight test (s 20).
 - **Which privileges list it.** Those by day under the VFR, where a private or
   recreational pilot licence is itself held in the aeroplane category (ss 25,
   26), the recreational one in no multi-engine aeroplane, as it does not
